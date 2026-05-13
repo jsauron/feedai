@@ -82,6 +82,10 @@ export default function ExportScreen() {
 
         <View style={styles.actions}>
           <Button
+            title="Guide publication Instagram"
+            onPress={() => router.push(`/feed/publish?id=${feed.id}`)}
+          />
+          <Button
             title="Exporter tout (ZIP)"
             onPress={() => void run(() => exportFeedZip(feed.photos, photoIds, feed.id))}
             disabled={busy}

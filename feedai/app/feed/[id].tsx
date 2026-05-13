@@ -88,7 +88,8 @@ export default function FeedDetailScreen() {
         />
 
         <View style={styles.actions}>
-          <Button title="Exporter" onPress={() => router.push(`/feed/export?id=${feed.id}`)} />
+          <Button title="Publier sur Instagram" onPress={() => router.push(`/feed/publish?id=${feed.id}`)} />
+          <Button title="Exporter" variant="ghost" onPress={() => router.push(`/feed/export?id=${feed.id}`)} />
           <Button title="Régénérer une variante" variant="ghost" onPress={() => router.push('/styles')} />
         </View>
       </ScrollView>

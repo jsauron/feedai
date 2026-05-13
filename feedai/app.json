@@ -37,7 +37,15 @@
         {
           "photosPermission": "FeedAI accède à vos photos pour sélectionner et styliser votre feed Instagram."
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#C9A96E"
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true

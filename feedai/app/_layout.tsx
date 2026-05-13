@@ -13,6 +13,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo } from 'react';
 import 'react-native-reanimated';
 
+import '@/lib/notifications';
+
 import { theme } from '@/constants/theme';
 import { getSupabase } from '@/lib/supabase';
 import { useUserStore } from '@/stores/userStore';

@@ -7,6 +7,7 @@ import { AnalysisProgress } from '@/components/import/AnalysisProgress';
 import { theme } from '@/constants/theme';
 import { runFullPipeline } from '@/lib/api';
 import { makePhotoId } from '@/lib/images';
+import { persistFeedPhotos } from '@/lib/photo-storage';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePhotoStore } from '@/stores/photoStore';
 import { useStyleStore } from '@/stores/styleStore';
@@ -36,11 +37,12 @@ export default function AnalyzeScreen() {
         );
 
         const feedId = makePhotoId();
+        const persistedPhotos = await persistFeedPhotos(analyzed);
         addFeed({
           id: feedId,
           styleId,
           artisticDirection,
-          photos: analyzed,
+          photos: persistedPhotos,
           variants,
           activeVariantIndex: 0,
           createdAt: new Date().toISOString(),

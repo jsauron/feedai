@@ -14,6 +14,7 @@ export default function FeedStackLayout() {
       }}>
       <Stack.Screen name="[id]" options={{ title: 'Feed' }} />
       <Stack.Screen name="export" options={{ title: 'Exporter' }} />
+      <Stack.Screen name="publish" options={{ title: 'Publier' }} />
     </Stack>
   );
 }

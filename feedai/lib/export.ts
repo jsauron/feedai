@@ -20,6 +20,10 @@ export async function copyPublicationOrder(photos: FeedPhoto[], photoIds: string
 }
 
 export async function shareSinglePhoto(photo: FeedPhoto, index: number): Promise<void> {
+  await shareForInstagram(photo, index);
+}
+
+export async function shareForInstagram(photo: FeedPhoto, index: number): Promise<void> {
   const canShare = await Sharing.isAvailableAsync();
   if (!canShare) {
     Alert.alert('Partage indisponible', 'Le partage n’est pas supporté sur cet appareil.');
@@ -27,7 +31,8 @@ export async function shareSinglePhoto(photo: FeedPhoto, index: number): Promise
   }
   await Sharing.shareAsync(photo.uri, {
     mimeType: 'image/jpeg',
-    dialogTitle: `FeedAI — photo ${index + 1}`,
+    dialogTitle: `Publier sur Instagram — photo ${index + 1}`,
+    UTI: 'public.jpeg',
   });
 }
 

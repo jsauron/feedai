@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { swapPhotoIds } from '@/lib/feed-utils';
+
 export type PhotoScores = {
   sharpness: number;
   exposure: number;
@@ -41,6 +43,7 @@ type FeedState = {
   addFeed: (feed: GeneratedFeed) => void;
   setCurrentFeed: (id: string | null) => void;
   setActiveVariant: (feedId: string, index: number) => void;
+  swapPhotos: (feedId: string, photoIdA: string, photoIdB: string) => void;
   reorderPhotos: (feedId: string, photoIds: string[]) => void;
   getFeed: (id: string) => GeneratedFeed | undefined;
 };
@@ -59,6 +62,20 @@ export const useFeedStore = create<FeedState>((set, get) => ({
       feeds: state.feeds.map((f) =>
         f.id === feedId ? { ...f, activeVariantIndex: index } : f,
       ),
+    })),
+  swapPhotos: (feedId, photoIdA, photoIdB) =>
+    set((state) => ({
+      feeds: state.feeds.map((f) => {
+        if (f.id !== feedId) return f;
+        const variants = [...f.variants];
+        const active = variants[f.activeVariantIndex];
+        if (!active) return f;
+        variants[f.activeVariantIndex] = {
+          ...active,
+          photoIds: swapPhotoIds(active.photoIds, photoIdA, photoIdB),
+        };
+        return { ...f, variants };
+      }),
     })),
   reorderPhotos: (feedId, photoIds) =>
     set((state) => ({

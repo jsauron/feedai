@@ -25,7 +25,7 @@ EXPO_PUBLIC_API_BASE_URL=http://192.168.x.x:8000
 ## Parcours utilisateur (actuel)
 
 ```
-Import → Style (+ direction artistique) → Analyse IA (4 étapes) → Feed + 3 variantes → Export (placeholder)
+Import → Style → Analyse → Feed (swap par tap + 3 variantes) → Export (ZIP, galerie, copier l’ordre)
 ```
 
 ## Démarrage mobile

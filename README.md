@@ -4,7 +4,31 @@ Application mobile **FeedAI** — styliste visuel IA pour Instagram (React Nativ
 
 La spécification complète du produit et de la stack se trouve dans [`CURSOR_PROMPT_FEEDAI.md`](./CURSOR_PROMPT_FEEDAI.md).
 
-## Démarrage
+## Backend API (requis pour générer un feed)
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Sans `OPENAI_API_KEY`, le scoring utilise un **mock déterministe** (suffisant pour tester le parcours).
+
+Sur **iPhone physique**, mets l’IP de ton Mac dans `feedai/.env` :
+
+```
+EXPO_PUBLIC_API_BASE_URL=http://192.168.x.x:8000
+```
+
+## Parcours utilisateur (actuel)
+
+```
+Import → Style (+ direction artistique) → Analyse IA (4 étapes) → Feed + 3 variantes → Export (placeholder)
+```
+
+## Démarrage mobile
 
 ```bash
 cd feedai

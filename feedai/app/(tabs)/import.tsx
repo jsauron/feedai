@@ -11,16 +11,11 @@ export default function ImportScreen() {
   const router = useRouter();
   const photos = usePhotoStore((s) => s.photos);
 
-  const onAnalyze = () => {
+  const onContinue = () => {
     if (photos.length === 0) {
-      Alert.alert('Aucune photo', 'Ajoute au moins une image avant de lancer l’analyse.');
+      Alert.alert('Aucune photo', 'Ajoute au moins une image avant de continuer.');
       return;
     }
-    Alert.alert(
-      'Pipeline IA',
-      `${photos.length} photo(s) prêtes. L’appel backend /api/analyze sera branché au Sprint 2.`,
-      [{ text: 'OK' }],
-    );
     router.push('/styles');
   };
 
@@ -35,8 +30,8 @@ export default function ImportScreen() {
       </View>
       <View style={styles.footer}>
         <Button
-          title={photos.length ? `Analyser avec l’IA (${photos.length})` : 'Analyser avec l’IA'}
-          onPress={onAnalyze}
+          title={photos.length ? `Choisir un style (${photos.length})` : 'Choisir un style'}
+          onPress={onContinue}
           disabled={photos.length === 0}
         />
       </View>

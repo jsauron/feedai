@@ -1,19 +1,39 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FeedGrid } from '@/components/feed/FeedGrid';
 import { theme } from '@/constants/theme';
+import { useFeedStore } from '@/stores/feedStore';
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const currentFeedId = useFeedStore((s) => s.currentFeedId);
+  const feed = useFeedStore((s) => (currentFeedId ? s.getFeed(currentFeedId) : undefined));
+
+  const variant = feed?.variants[feed.activeVariantIndex];
+  const photoIds = variant?.photoIds ?? [];
+
   return (
     <View style={styles.container}>
       <Text style={styles.kicker}>FeedAI</Text>
       <Text style={styles.title}>Ton feed, en harmonie</Text>
-      <Text style={styles.body}>
-        Aperçu vide pour l’instant. Importe des photos puis lance l’analyse IA pour voir ta grille 3×3 ici.
-      </Text>
+
+      {feed && photoIds.length > 0 ? (
+        <>
+          <Text style={styles.body}>Dernier feed généré — appuie pour voir le détail.</Text>
+          <Pressable onPress={() => router.push(`/feed/${feed.id}`)}>
+            <FeedGrid photos={feed.photos} photoIds={photoIds.slice(0, 9)} />
+          </Pressable>
+        </>
+      ) : (
+        <Text style={styles.body}>
+          Importe des photos, choisis un style et lance l’analyse IA pour voir ta grille ici.
+        </Text>
+      )}
+
       <Link href="/import" asChild>
         <Pressable style={styles.cta}>
-          <Text style={styles.ctaText}>Créer mon feed</Text>
+          <Text style={styles.ctaText}>{feed ? 'Créer un nouveau feed' : 'Créer mon feed'}</Text>
         </Pressable>
       </Link>
     </View>

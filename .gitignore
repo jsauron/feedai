@@ -35,3 +35,9 @@ yarn-error.*
 
 # Testing
 coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/

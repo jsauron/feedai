@@ -1,5 +1,5 @@
 import { MotiView } from 'moti';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { theme } from '@/constants/theme';
@@ -8,16 +8,29 @@ import { getPipelineSteps } from '@/lib/api';
 type Props = {
   activeStep: number;
   error?: string | null;
+  apiBase?: string;
+  running?: boolean;
+  onRetry?: () => void;
 };
 
-export function AnalysisProgress({ activeStep, error }: Props) {
+export function AnalysisProgress({ activeStep, error, apiBase, running, onRetry }: Props) {
   const steps = getPipelineSteps();
   const progress = (activeStep + 1) / steps.length;
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Création de ton feed</Text>
-      <Text style={styles.eta}>Environ {Math.max(1, steps.length - activeStep) * 8}s restantes</Text>
+      <Text style={styles.eta}>
+        {running && !error
+          ? `Environ ${Math.max(1, steps.length - activeStep) * 8}s restantes`
+          : error
+            ? 'Échec de la connexion au serveur'
+            : 'Terminé'}
+      </Text>
+
+      {running && !error ? (
+        <ActivityIndicator color={theme.accent.primary} style={styles.spinner} />
+      ) : null}
 
       <ProgressBar progress={progress} />
 
@@ -41,7 +54,20 @@ export function AnalysisProgress({ activeStep, error }: Props) {
         })}
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {__DEV__ && apiBase ? (
+        <Text style={styles.debug}>API : {apiBase}</Text>
+      ) : null}
+
+      {error ? (
+        <>
+          <Text style={styles.error}>{error}</Text>
+          {onRetry ? (
+            <Pressable onPress={onRetry} style={styles.retry}>
+              <Text style={styles.retryText}>Réessayer</Text>
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -64,6 +90,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: theme.text.secondary,
     textAlign: 'center',
+  },
+  spinner: {
+    marginTop: -8,
   },
   steps: {
     marginTop: 12,
@@ -96,11 +125,32 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_600SemiBold',
     color: theme.text.primary,
   },
+  debug: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: theme.text.muted,
+    textAlign: 'center',
+  },
   error: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
     color: theme.error,
     textAlign: 'center',
     marginTop: 8,
+  },
+  retry: {
+    alignSelf: 'center',
+    marginTop: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 100,
+    borderWidth: 1,
+    borderColor: theme.accent.primary,
+  },
+  retryText: {
+    fontFamily: 'DMSans_600SemiBold',
+    color: theme.accent.primary,
+    fontSize: 15,
   },
 });

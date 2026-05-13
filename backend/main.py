@@ -17,6 +17,17 @@ app.include_router(analyze.router)
 app.include_router(feed.router)
 
 
+@app.get("/")
+def root():
+    return {
+        "name": "FeedAI API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+        "endpoints": ["POST /api/analyze", "POST /api/generate-feed"],
+    }
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}

@@ -1,8 +1,9 @@
 import type { FeedPhoto, FeedVariant } from '@/stores/feedStore';
 import type { ImportedPhoto } from '@/stores/photoStore';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
+export const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
 const BATCH_SIZE = 5;
+const REQUEST_TIMEOUT_MS = 90_000;
 
 export type AnalyzeResponse = {
   photos: FeedPhoto[];
@@ -28,6 +29,52 @@ export function getPipelineSteps(): PipelineProgress[] {
   return STEPS;
 }
 
+function networkHint(): string {
+  if (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')) {
+    return (
+      'Sur iPhone, localhost pointe vers le téléphone, pas ton Mac. ' +
+      'Crée feedai/.env avec EXPO_PUBLIC_API_BASE_URL=http://IP_DE_TON_MAC:8000 puis relance Expo.'
+    );
+  }
+  return 'Vérifie que le backend tourne (uvicorn) et que Mac + iPhone sont sur le même Wi‑Fi.';
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, label: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  if (__DEV__) {
+    console.log(`[FeedAI API] ${label} → ${url}`);
+  }
+
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    if (__DEV__) {
+      console.log(`[FeedAI API] ${label} ← ${res.status}`);
+    }
+    return res;
+  } catch (e) {
+    if (__DEV__) {
+      console.warn(`[FeedAI API] ${label} failed`, e);
+    }
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error(`Délai dépassé (${REQUEST_TIMEOUT_MS / 1000}s) pour ${label}. ${networkHint()}`);
+    }
+    throw new Error(
+      `Connexion impossible (${label}). URL : ${API_BASE}. ${networkHint()}`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function checkApiHealth(): Promise<void> {
+  const res = await fetchWithTimeout(`${API_BASE}/health`, { method: 'GET' }, 'health');
+  if (!res.ok) {
+    throw new Error(`Backend injoignable (${res.status}). ${networkHint()}`);
+  }
+}
+
 async function uploadBatch(
   photos: ImportedPhoto[],
   styleId: string,
@@ -45,10 +92,11 @@ async function uploadBatch(
   form.append('style_id', styleId);
   if (artisticDirection) form.append('artistic_direction', artisticDirection);
 
-  const res = await fetch(`${API_BASE}/api/analyze`, {
-    method: 'POST',
-    body: form,
-  });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/analyze`,
+    { method: 'POST', body: form },
+    'analyze',
+  );
 
   if (!res.ok) {
     const text = await res.text();
@@ -96,15 +144,19 @@ export async function generateFeedVariants(
 ): Promise<FeedVariant[]> {
   onStep?.(2);
 
-  const res = await fetch(`${API_BASE}/api/generate-feed`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      style_id: styleId,
-      artistic_direction: artisticDirection,
-      photos: photos.map((p) => ({ id: p.id, scores: p.scores })),
-    }),
-  });
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/generate-feed`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        style_id: styleId,
+        artistic_direction: artisticDirection,
+        photos: photos.map((p) => ({ id: p.id, scores: p.scores })),
+      }),
+    },
+    'generate-feed',
+  );
 
   if (!res.ok) {
     const text = await res.text();
@@ -122,6 +174,7 @@ export async function runFullPipeline(
   artisticDirection: string,
   onStep?: (step: number) => void,
 ): Promise<{ analyzed: FeedPhoto[]; variants: FeedVariant[] }> {
+  await checkApiHealth();
   const analyzed = await analyzePhotos(photos, styleId, artisticDirection, onStep);
   if (analyzed.length === 0) {
     throw new Error('Aucune photo retenue après analyse. Essaie avec d’autres images.');

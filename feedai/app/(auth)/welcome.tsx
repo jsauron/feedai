@@ -1,0 +1,200 @@
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/ui/Button';
+import { theme } from '@/constants/theme';
+import { setOnboardingComplete } from '@/lib/onboarding';
+
+const { width: WINDOW_WIDTH } = Dimensions.get('window');
+
+const SLIDES = [
+  {
+    title: 'Un feed harmonieux',
+    body: 'Transforme une galerie désorganisée en grille Instagram cohérente, premium et lisible en un geste.',
+  },
+  {
+    title: 'IA, sans dénaturer',
+    body: 'Sélection intelligente des meilleures photos et color grading — uniquement lumière, couleurs et ambiance.',
+  },
+  {
+    title: 'Prêt en minutes',
+    body: 'Importe jusqu’à 50 photos, choisis un style parmi 9 presets, ajuste et exporte en haute résolution.',
+  },
+];
+
+function Dot({ index, scrollX }: { index: number; scrollX: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const w = interpolate(
+      scrollX.value,
+      [(index - 1) * WINDOW_WIDTH, index * WINDOW_WIDTH, (index + 1) * WINDOW_WIDTH],
+      [8, 28, 8],
+      Extrapolation.CLAMP,
+    );
+    const opacity = interpolate(
+      scrollX.value,
+      [(index - 1) * WINDOW_WIDTH, index * WINDOW_WIDTH, (index + 1) * WINDOW_WIDTH],
+      [0.35, 1, 0.35],
+      Extrapolation.CLAMP,
+    );
+    return { width: w, opacity };
+  });
+
+  return <Animated.View style={[styles.dot, style]} />;
+}
+
+export default function WelcomeScreen() {
+  const router = useRouter();
+  const scrollX = useSharedValue(0);
+  const [index, setIndex] = useState(0);
+  const listRef = useRef<Animated.ScrollView>(null);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollX.value = e.contentOffset.x;
+    },
+  });
+
+  const heroStyle = useAnimatedStyle(() => {
+    const translateY = interpolate(scrollX.value, [0, WINDOW_WIDTH], [0, -6], Extrapolation.CLAMP);
+    const scale = interpolate(scrollX.value, [0, WINDOW_WIDTH, WINDOW_WIDTH * 2], [1, 0.98, 1], Extrapolation.CLAMP);
+    return { transform: [{ translateY }, { scale }] };
+  });
+
+  const goNext = () => {
+    if (index < SLIDES.length - 1) {
+      const next = index + 1;
+      listRef.current?.scrollTo({ x: next * WINDOW_WIDTH, animated: true });
+      setIndex(next);
+    } else {
+      void finish();
+    }
+  };
+
+  const finish = async () => {
+    await setOnboardingComplete();
+    router.replace('/(auth)/register');
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.topBar}>
+        <Pressable onPress={() => void finish()} hitSlop={12}>
+          <Text style={styles.skip}>Passer</Text>
+        </Pressable>
+      </View>
+
+      <Animated.ScrollView
+        ref={listRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onMomentumScrollEnd={(e) => {
+          const i = Math.round(e.nativeEvent.contentOffset.x / WINDOW_WIDTH);
+          setIndex(i);
+        }}>
+        {SLIDES.map((slide, i) => (
+          <View key={slide.title} style={[styles.slide, { width: WINDOW_WIDTH }]}>
+            <Animated.View style={[styles.hero, i === 0 && heroStyle]}>
+              <Text style={styles.emoji}>{['✦', '◇', '◎'][i]}</Text>
+            </Animated.View>
+            <Text style={styles.title}>{slide.title}</Text>
+            <Text style={styles.body}>{slide.body}</Text>
+          </View>
+        ))}
+      </Animated.ScrollView>
+
+      <View style={styles.footer}>
+        <View style={styles.dots}>
+          {SLIDES.map((_, i) => (
+            <Dot key={i} index={i} scrollX={scrollX} />
+          ))}
+        </View>
+        <Button title={index === SLIDES.length - 1 ? 'Créer mon compte' : 'Suivant'} onPress={goNext} />
+        <Pressable onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
+          <Text style={styles.loginText}>Déjà un compte ? Connexion</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: theme.bg.primary,
+  },
+  topBar: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    alignItems: 'flex-end',
+  },
+  skip: {
+    color: theme.text.secondary,
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 15,
+  },
+  slide: {
+    paddingHorizontal: 28,
+    paddingTop: 24,
+  },
+  hero: {
+    alignItems: 'center',
+    marginBottom: 28,
+  },
+  emoji: {
+    fontSize: 56,
+    color: theme.accent.primary,
+    opacity: 0.95,
+  },
+  title: {
+    fontFamily: 'PlayfairDisplay_700Bold',
+    fontSize: 32,
+    lineHeight: 40,
+    color: theme.text.primary,
+    marginBottom: 16,
+  },
+  body: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 17,
+    lineHeight: 26,
+    color: theme.text.secondary,
+  },
+  footer: {
+    paddingHorizontal: 24,
+    paddingBottom: 12,
+    gap: 16,
+  },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  dot: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.accent.primary,
+  },
+  loginLink: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  loginText: {
+    color: theme.text.secondary,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 15,
+  },
+});

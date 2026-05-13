@@ -14,6 +14,8 @@ import { useEffect, useMemo } from 'react';
 import 'react-native-reanimated';
 
 import { theme } from '@/constants/theme';
+import { getSupabase } from '@/lib/supabase';
+import { useUserStore } from '@/stores/userStore';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -37,6 +39,24 @@ export default function RootLayout() {
   useEffect(() => {
     if (error) throw error;
   }, [error]);
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      useUserStore.getState().setLoading(false);
+      return;
+    }
+
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      useUserStore.getState().setSession(session);
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      useUserStore.getState().setSession(session);
+    });
+
+    return () => subscription.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (loaded) {

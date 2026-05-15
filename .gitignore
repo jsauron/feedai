@@ -41,3 +41,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Cursor (local IDE rules, not for the repo)
+.cursor/
+CURSOR_PROMPT_FEEDAI.md

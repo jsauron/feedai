@@ -29,6 +29,21 @@ export function getPipelineSteps(): PipelineProgress[] {
   return STEPS;
 }
 
+async function readApiError(res: Response, fallback: string): Promise<string> {
+  const text = await res.text();
+  if (!text) return fallback;
+  try {
+    const json = JSON.parse(text) as { detail?: string | { msg?: string }[] };
+    if (typeof json.detail === 'string') return json.detail;
+    if (Array.isArray(json.detail) && json.detail[0]?.msg) {
+      return json.detail.map((d) => d.msg).join(', ');
+    }
+  } catch {
+    /* plain text body */
+  }
+  return text.length > 200 ? fallback : text;
+}
+
 function networkHint(): string {
   if (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')) {
     return (
@@ -99,8 +114,7 @@ async function uploadBatch(
   );
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Analyse échouée (${res.status})`);
+    throw new Error(await readApiError(res, `Analyse échouée (${res.status})`));
   }
 
   const data = (await res.json()) as AnalyzeResponse;
@@ -159,8 +173,7 @@ export async function generateFeedVariants(
   );
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Génération échouée (${res.status})`);
+    throw new Error(await readApiError(res, `Génération échouée (${res.status})`));
   }
 
   onStep?.(3);

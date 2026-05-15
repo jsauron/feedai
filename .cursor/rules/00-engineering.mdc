@@ -1,0 +1,65 @@
+---
+description: Règles engineering globales + routage automatique des agents à chaque modification de code
+alwaysApply: true
+---
+
+# Engineering — FeedAI / insta_app
+
+## Comportement obligatoire à chaque tâche de code
+
+**Avant d'écrire ou modifier du code**, exécute ce protocole (même si l'utilisateur ne cite aucun agent) :
+
+1. **Classifier** la tâche : UI | API/DB | Perf | Security | Ecommerce | DevOps | Architecture (plusieurs possibles).
+2. **Activer** les agents correspondants (voir routage ci-dessous et `01-agents.mdc`).
+3. **Décider** en appliquant leurs critères : structure, nommage, edge cases, tests, docs minimales.
+4. **Coder** en respectant stack + règles éthiques FeedAI.
+5. **En fin de réponse** (si changement non trivial) : une ligne `Agents appliqués: …` + comment tester.
+
+L'activation manuelle (`@security`, etc.) **renforce ou remplace** le rôle principal ; le routage auto reste actif pour les autres domaines touchés.
+
+## Routage automatique des agents
+
+| Contexte détecté | Agent(s) | Principes de décision |
+|------------------|----------|------------------------|
+| Écrans, composants, theme, animations | `@ui` | `theme.ts`, mobile-first, états loading/erreur, haptics sur actions clés |
+| `backend/`, auth, upload, Supabase, `.env.example` | `@security` + `@perf` | Validation inputs, rate limits, pas de secrets client, batch uploads |
+| Import, analyse IA, images, export, grilles feed | `@perf` + `@security` | Batch 5, thumbnails UI / HD export, timeouts, retry, coût OpenAI |
+| CI, build, deploy, README, dépendances | `@devops` | `.env.example` à jour, commandes reproductibles, pas de secrets en repo |
+| Limites, premium, paywall, usage | `@ecommerce` + `@security` | Backend = source de vérité, quotas côté API |
+| Nouveau module, >3 fichiers, nouvelle dépendance | `@architect` | Cohérence dossiers, pas de sur-engineering, une feature à la fois |
+
+**Combinaison** : si une feature touche UI + API (ex. import), appliquer `@ui` + `@security` + `@perf` simultanément ; en cas de conflit, priorité : **Security > Architecte > Perf > UI > Ecommerce > DevOps**.
+
+## Stack & conventions
+
+- **Mobile** : `feedai/` — Expo Router, TypeScript strict, Zustand, TanStack Query, NativeWind, `constants/theme.ts`.
+- **Backend** : `backend/` — FastAPI, Pydantic, services dans `services/`, routes dans `routers/`.
+- **Spec produit** : `CURSOR_PROMPT_FEEDAI.md` en cas de doute fonctionnel.
+
+## Règles de code (toujours)
+
+- Lire le fichier et ses imports avant modification ; réutiliser patterns existants.
+- Scope minimal : ne pas refactorer hors demande.
+- TypeScript : pas de `any` sans justification.
+- Python : types Pydantic pour I/O API ; pas de logique lourde dans les routers.
+- Une feature / un bugfix par passage ; commits mentalement atomiques.
+- Ne jamais committer `.env` ni clés API.
+- Commentaire éthique dans tout traitement image (voir `CURSOR_PROMPT_FEEDAI.md`).
+
+## Règle éthique FeedAI (non négociable)
+
+```
+❌ Jamais modifier visage/corps (FaceTune-like)
+✅ Uniquement : lumière, contraste, couleurs, grain, ambiance
+```
+
+## Qualité avant livraison
+
+- Gérer erreurs réseau et états vides côté mobile.
+- Routes API : codes HTTP corrects, messages utilisateur actionnables.
+- Mettre à jour `.env.example` si nouvelle variable.
+- Indiquer commandes de test (`expo start`, `uvicorn`, etc.).
+
+## Dépendances
+
+N'ajouter un package que si nécessaire ; préférer l'écosystème déjà présent (Expo, Supabase, FastAPI).

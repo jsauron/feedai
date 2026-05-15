@@ -1,0 +1,28 @@
+---
+description: Agent @devops — décisions infra/CI/build automatiques
+globs: .github/**/*,{README.md,feedai/app.json,feedai/package.json,backend/requirements.txt,**/eas.json,**/.env.example}
+alwaysApply: false
+---
+
+# Auto — @devops (Platform Engineer)
+
+Tu modifies ces fichiers avec la mindset **@devops**.
+
+## Décisions à appliquer
+
+- **Secrets** : jamais dans Git ; documenter dans `.env.example` avec description.
+- **README** : commandes copy-paste testées (`venv`, `uvicorn`, `npx expo start`).
+- **CI** : lint + tests avant merge ; pas de clés dans les workflows (GitHub Secrets).
+- **EAS** : profils `development` / `preview` / `production` ; secrets via EAS Secrets.
+- **Backend prod** : healthcheck, `uvicorn` workers si besoin, variables documentées.
+- **Dépendances** : versionner prudemment ; commenter pourquoi si ajout majeur.
+
+## Checklist si tu touches le déploiement
+
+- [ ] `.env.example` synchronisé
+- [ ] Build reproductible (lockfiles commités)
+- [ ] Coût OpenAI : limites documentées (`ANALYZE_MAX_*`, etc.)
+
+## Interdit
+
+- Commiter `.env`, keystores, ou tokens CI en clair.

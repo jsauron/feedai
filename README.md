@@ -1,10 +1,41 @@
 # FeedAI (insta_app)
 
-Application mobile **FeedAI** — styliste visuel IA pour Instagram (React Native + Expo).
+Application mobile **FeedAI** — styliste visuel IA pour Instagram (React Native + Expo + FastAPI).
 
-La spécification complète du produit et de la stack se trouve dans [`CURSOR_PROMPT_FEEDAI.md`](./CURSOR_PROMPT_FEEDAI.md).
+Spécification produit : [`CURSOR_PROMPT_FEEDAI.md`](./CURSOR_PROMPT_FEEDAI.md)  
+**Tests iPhone** : [`TESTING_IPHONE.md`](./TESTING_IPHONE.md)
 
-## Backend API (requis pour générer un feed)
+## Structure du projet
+
+```
+insta_app/
+├── backend/                 # API FastAPI (Python)
+│   ├── main.py              # Point d'entrée + CORS + /health
+│   ├── routers/
+│   │   ├── analyze.py       # POST /api/analyze
+│   │   └── feed.py          # POST /api/generate-feed
+│   ├── services/            # IA, color grading, limites
+│   ├── models/              # Schémas Pydantic
+│   ├── requirements.txt
+│   └── .env.example         # OPENAI_API_KEY (backend uniquement)
+│
+├── feedai/                  # App Expo (React Native)
+│   ├── app/                 # Routes Expo Router
+│   │   ├── (auth)/          # Onboarding, login, register
+│   │   ├── (tabs)/          # Home, import, styles, profile
+│   │   ├── feed/            # Détail feed, export, publish
+│   │   └── analyze.tsx      # Pipeline IA (écran chargement)
+│   ├── components/          # UI, feed, import, auth
+│   ├── stores/              # Zustand (photos, feeds, styles, publish)
+│   ├── lib/                 # api, supabase, export, images
+│   ├── constants/           # theme, styles visuels
+│   └── .env.example         # Supabase + URL API (mobile)
+│
+├── TESTING_IPHONE.md        # Protocole de test iPhone
+└── CURSOR_PROMPT_FEEDAI.md
+```
+
+## Backend API
 
 ```bash
 cd backend
@@ -14,44 +45,27 @@ pip install -r requirements.txt
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Sans `OPENAI_API_KEY`, le scoring utilise un **mock déterministe** (suffisant pour tester le parcours).
+- Health : http://localhost:8000/health
+- Docs : http://localhost:8000/docs
+- Sans `OPENAI_API_KEY` → scoring mock (suffisant pour tester)
 
-Sur **iPhone physique**, mets l’IP de ton Mac dans `feedai/.env` :
-
-```
-EXPO_PUBLIC_API_BASE_URL=http://192.168.x.x:8000
-```
-
-## Parcours utilisateur (actuel)
-
-```
-Import → Style → Analyse → Feed (swap par tap + 3 variantes) → Export (ZIP, galerie, copier l’ordre)
-```
-
-## Démarrage mobile
+## App mobile
 
 ```bash
 cd feedai
+cp .env.example .env   # puis éditer EXPO_PUBLIC_API_BASE_URL
 npm install
 npx expo start
 ```
 
-### Tester sur iPhone (important)
+**iPhone physique** : `EXPO_PUBLIC_API_BASE_URL=http://IP_DU_MAC:8000` (pas `localhost`).
 
-1. Installe **Expo Go** depuis l’App Store.
-2. Lance `npx expo start` sur ton Mac (dans `feedai/`).
-3. **Ouvre Expo Go**, puis scanne le QR **depuis Expo Go** (onglet *Home* → *Scan QR code*).
-4. Ne scanne **pas** le QR avec l’app **Appareil photo** d’iOS : iOS peut ouvrir une autre app (ex. Doctolib) si un lien universel est intercepté.
-5. Mac et iPhone sur le **même Wi‑Fi**. Si ça échoue : `npx expo start --tunnel`.
-6. Simulateur iOS sur Mac : touche `i` dans le terminal Expo (nécessite Xcode).
+## Parcours utilisateur
 
-## Publier sur GitHub
-
-Dépôt : [github.com/jsauron/feedai](https://github.com/jsauron/feedai)
-
-```bash
-cd /Users/jeannesauron/code/jsauron/web_project/insta_app
-git add .
-git commit -m "Votre message"
-git push origin main
 ```
+Onboarding → Auth → Import → Styles → Analyse → Feed → Export / Publier
+```
+
+## GitHub
+
+https://github.com/jsauron/feedai

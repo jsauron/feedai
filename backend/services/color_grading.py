@@ -46,7 +46,11 @@ async def score_image(image_bytes: bytes, index: int) -> dict[str, Any]:
     if not api_key:
         return _mock_scores(image_bytes, index)
 
-    # GPT-4o Vision branch — fallback mock si indisponible
+    from services.usage_limits import try_acquire_openai_slot
+
+    if not try_acquire_openai_slot():
+        return _mock_scores(image_bytes, index)
+
     try:
         from services.ai_scorer import score_with_openai
 

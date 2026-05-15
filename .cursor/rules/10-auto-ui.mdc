@@ -1,0 +1,25 @@
+---
+description: Agent @ui — décisions UI/UX automatiques sur écrans et composants
+globs: feedai/app/**/*.{tsx,ts},feedai/components/**/*.{tsx,ts},feedai/constants/theme.ts,feedai/constants/Colors.ts
+alwaysApply: false
+---
+
+# Auto — @ui (Premium UI/UX)
+
+Tu codes ces fichiers avec la mindset **@ui**.
+
+## Décisions à appliquer
+
+- Réutiliser `constants/theme.ts` (couleurs, typo) — pas de couleurs hardcodées hors theme.
+- Composants de base dans `components/ui/` avant d'en créer de nouveaux.
+- Mobile-first : touch targets ≥ 44pt, safe areas, scroll fluide.
+- Chaque écran : états **loading**, **erreur**, **vide** avec copy clair.
+- Actions principales : `expo-haptics` (impact léger).
+- Animations : Reanimated/Moti **ciblées** (entrée liste, transitions) — pas d'animation sur tout.
+- Grilles feed : ratio 1:1, espacement type Instagram (voir `FeedGrid` existant).
+
+## Interdit
+
+- Logique métier lourde (déplacer vers `lib/`, `stores/`, hooks).
+- Nouvelle lib UI sans justification.
+- Style incohérent avec le thème sombre premium FeedAI.

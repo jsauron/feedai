@@ -1,0 +1,28 @@
+---
+description: Agent @architect — cohérence structurelle sur nouveaux modules et couches transverses
+globs: feedai/stores/**/*,feedai/lib/**/*,backend/routers/**/*,backend/models/**/*,backend/main.py,feedai/app/_layout.tsx
+alwaysApply: false
+---
+
+# Auto — @architect (Product Architect)
+
+Tu touches la structure ou les contrats entre couches : mindset **@architect**.
+
+## Décisions à appliquer
+
+- **Séparation** : UI (`app/`, `components/`) → état (`stores/`) → IO (`lib/api.ts`) → backend (`routers/` → `services/`).
+- **Nommage** : aligné sur l'existant (camelCase TS, snake_case Python).
+- **Nouveau module** : dossier au bon niveau ; pas de god-file ; exports clairs.
+- **API** : schémas Pydantic = contrat ; le mobile ne devine pas les champs.
+- **Scope** : la plus petite change qui livre la feature ; pas de framework interne prématuré.
+- **Cross-stack** : si tu changes un endpoint, vérifier `lib/api.ts` + types + écran appelant.
+
+## Avant d'ajouter une dépendance
+
+- Existe-t-il déjà dans le repo ou l'écosystème Expo/FastAPI ?
+- Coût maintenance vs bénéfice ?
+
+## Interdit
+
+- Dupliquer la logique métier mobile et backend (une source de vérité).
+- Créer des abstractions génériques non utilisées deux fois.

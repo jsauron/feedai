@@ -1,12 +1,35 @@
 import json
+import logging
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from models.photo import AnalyzeResponse, AnalyzedPhoto, PhotoScores
 from services.color_grading import apply_color_grading, score_image
+from services.score_normalize import normalize_scores
 from services.usage_limits import RateLimitExceeded, check_analyze_rate_limit, client_ip
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
+
+ALLOWED_IMAGE_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "application/octet-stream",
+}
+
+
+def _is_image_upload(upload: UploadFile) -> bool:
+    content_type = (upload.content_type or "").lower()
+    if content_type in ALLOWED_IMAGE_TYPES:
+        return True
+    if content_type.startswith("image/"):
+        return True
+    name = (upload.filename or "").lower()
+    return name.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"))
 
 
 @router.post("/api/analyze", response_model=AnalyzeResponse)
@@ -35,21 +58,28 @@ async def analyze_photos(
 
     analyzed: list[AnalyzedPhoto] = []
     for index, (upload, photo_id) in enumerate(zip(photos, ids)):
-        if not upload.content_type or not upload.content_type.startswith("image/"):
-            raise HTTPException(status_code=400, detail=f"Fichier non-image: {upload.filename}")
+        if not _is_image_upload(upload):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Fichier non-image: {upload.filename} ({upload.content_type})",
+            )
 
         raw = await upload.read()
         if len(raw) > 12 * 1024 * 1024:
             raise HTTPException(status_code=400, detail="Image trop volumineuse (max 12 Mo)")
 
-        _ = apply_color_grading(raw, style_id)
-        scores_dict = await score_image(raw, index)
-        analyzed.append(
-            AnalyzedPhoto(
-                id=photo_id,
-                scores=PhotoScores(**scores_dict),
-            )
-        )
+        try:
+            _ = apply_color_grading(raw, style_id)
+            scores_dict = await score_image(raw, index)
+            scores = PhotoScores(**normalize_scores(scores_dict))
+        except Exception as exc:
+            logger.exception("analyze failed for photo %s", photo_id)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Erreur analyse photo {index + 1}: {exc}",
+            ) from exc
+
+        analyzed.append(AnalyzedPhoto(id=photo_id, scores=scores))
 
     _ = artistic_direction
     return AnalyzeResponse(photos=analyzed)

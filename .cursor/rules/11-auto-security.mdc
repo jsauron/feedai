@@ -1,0 +1,26 @@
+---
+description: Agent @security — décisions sécurité automatiques sur API, auth et données
+globs: backend/**/*.{py},feedai/lib/supabase.ts,feedai/lib/api.ts,feedai/app/(auth)/**/*.{tsx,ts},feedai/components/auth/**/*
+alwaysApply: false
+---
+
+# Auto — @security (Senior Security Engineer)
+
+Tu codes ces fichiers avec la mindset **@security**.
+
+## Décisions à appliquer
+
+- **Secrets** : uniquement côté backend ; mobile = clés anon Supabase + URL API publique.
+- **Auth** : session via Supabase ; tokens dans SecureStore, jamais logs.
+- **API** : valider taille/type fichiers (magic bytes, max size) avant traitement IA.
+- **Rate limiting** sur routes coûteuses (`/api/analyze`, OpenAI).
+- **IDs** : vérifier que l'utilisateur ne accède qu'à ses ressources (pas d'IDOR).
+- **Erreurs** : messages génériques au client, détails en logs serveur.
+- **CORS** : restreint en prod (pas `*` avec credentials).
+- Nouvelle variable env → mettre à jour `backend/.env.example` ou `feedai/.env.example`.
+
+## Interdit
+
+- `SERVICE_ROLE` ou `OPENAI_API_KEY` dans le bundle mobile.
+- Faire confiance aux limites freemium **uniquement** côté client.
+- Stocker images sensibles sans politique de rétention documentée.

@@ -1,10 +1,17 @@
+from __future__ import annotations
+
+import base64
 import json
 import logging
+from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 
+from deps.auth import require_api_user
 from models.photo import AnalyzeResponse, AnalyzedPhoto, PhotoScores
 from services.color_grading import apply_color_grading, score_image
+from services.style_directions import resolve_artistic_direction
+from services.image_validation import clamp_text, validate_image_bytes
 from services.score_normalize import normalize_scores
 from services.usage_limits import RateLimitExceeded, check_analyze_rate_limit, client_ip
 
@@ -39,7 +46,13 @@ async def analyze_photos(
     photo_ids: str = Form(...),
     style_id: str = Form("natural_editorial"),
     artistic_direction: str = Form(""),
+    grade_intensity: float = Form(0.85),
+    _user: Optional[str] = Depends(require_api_user),
 ):
+    artistic_direction = resolve_artistic_direction(
+        style_id, clamp_text(artistic_direction, 500)
+    )
+    grade_intensity = max(0.35, min(1.0, float(grade_intensity)))
     try:
         ids: list[str] = json.loads(photo_ids)
     except json.JSONDecodeError as exc:
@@ -65,21 +78,82 @@ async def analyze_photos(
             )
 
         raw = await upload.read()
-        if len(raw) > 12 * 1024 * 1024:
-            raise HTTPException(status_code=400, detail="Image trop volumineuse (max 12 Mo)")
+        raw = validate_image_bytes(raw, max_bytes=12 * 1024 * 1024)
 
         try:
-            _ = apply_color_grading(raw, style_id)
-            scores_dict = await score_image(raw, index)
+            from services.mono_selection import analyze_image_traits
+
+            traits = analyze_image_traits(raw)
+            grade_category = str(traits.get("category", "lifestyle"))
+            graded_bytes = apply_color_grading(
+                raw,
+                style_id,
+                artistic_direction,
+                grade_category,
+                grade_intensity=grade_intensity,
+            )
+            scores_dict = await score_image(graded_bytes, index, style_id, artistic_direction)
             scores = PhotoScores(**normalize_scores(scores_dict))
-        except Exception as exc:
+            graded_b64 = base64.b64encode(graded_bytes).decode("ascii")
+        except HTTPException:
+            raise
+        except Exception:
             logger.exception("analyze failed for photo %s", photo_id)
             raise HTTPException(
                 status_code=500,
-                detail=f"Erreur analyse photo {index + 1}: {exc}",
-            ) from exc
+                detail=f"Erreur lors de l’analyse de la photo {index + 1}. Réessaie.",
+            ) from None
 
-        analyzed.append(AnalyzedPhoto(id=photo_id, scores=scores))
+        analyzed.append(
+            AnalyzedPhoto(
+                id=photo_id,
+                scores=scores,
+                graded_image_base64=graded_b64,
+            )
+        )
 
-    _ = artistic_direction
     return AnalyzeResponse(photos=analyzed)
+
+
+@router.post("/api/preview-grade")
+async def preview_grade(
+    photo: UploadFile = File(...),
+    style_id: str = Form("natural_editorial"),
+    grade_intensity: float = Form(0.85),
+    _user: Optional[str] = Depends(require_api_user),
+):
+    """Aperçu rapide retouche (1 photo) pour le curseur d'intensité mobile."""
+    if not _is_image_upload(photo):
+        raise HTTPException(status_code=400, detail="Fichier image requis")
+
+    raw = await photo.read()
+    raw = validate_image_bytes(raw, max_bytes=8 * 1024 * 1024)
+
+    artistic_direction = resolve_artistic_direction(style_id, "")
+    grade_intensity = max(0.35, min(1.0, float(grade_intensity)))
+
+    try:
+        from services.mono_selection import analyze_image_traits
+
+        traits = analyze_image_traits(raw)
+        grade_category = str(traits.get("category", "lifestyle"))
+        graded_bytes = apply_color_grading(
+            raw,
+            style_id,
+            artistic_direction,
+            grade_category,
+            grade_intensity=grade_intensity,
+        )
+        graded_b64 = base64.b64encode(graded_bytes).decode("ascii")
+    except Exception:
+        logger.exception("preview-grade failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Aperçu retouche indisponible. Réessaie.",
+        ) from None
+
+    return {
+        "graded_image_base64": graded_b64,
+        "grade_intensity": grade_intensity,
+        "style_id": style_id,
+    }

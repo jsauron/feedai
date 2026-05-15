@@ -15,15 +15,12 @@ import 'react-native-reanimated';
 
 import '@/lib/notifications';
 
+import { BrandedSplash } from '@/components/brand/BrandedSplash';
 import { theme } from '@/constants/theme';
 import { getSupabase } from '@/lib/supabase';
 import { useUserStore } from '@/stores/userStore';
 
 export { ErrorBoundary } from 'expo-router';
-
-export const unstable_settings = {
-  initialRouteName: 'index',
-};
 
 SplashScreen.preventAutoHideAsync();
 
@@ -83,19 +80,14 @@ export default function RootLayout() {
   );
 
   if (!loaded) {
-    return null;
+    return <BrandedSplash />;
   }
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={navigationTheme}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg.primary } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="analyze" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="feed" />
-        </Stack>
+        {/* Routes auto-découvertes : index, (auth), (tabs), auth — pas de Stack.Screen manuel */}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg.primary } }} />
       </ThemeProvider>
     </QueryClientProvider>
   );

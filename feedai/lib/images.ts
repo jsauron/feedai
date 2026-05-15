@@ -3,6 +3,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 const MAX_EDGE = 1200;
 const QUALITY = 0.7;
 
+let idCounter = 0;
+
 export async function compressImage(uri: string): Promise<{ uri: string; width: number; height: number }> {
   const manipulated = await ImageManipulator.manipulateAsync(
     uri,
@@ -17,6 +19,9 @@ export async function compressImage(uri: string): Promise<{ uri: string; width: 
   };
 }
 
+/** Identifiant unique — évite les collisions Date.now() en import rafale. */
 export function makePhotoId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  idCounter += 1;
+  const rand = Math.random().toString(36).slice(2, 11);
+  return `${Date.now()}-${idCounter}-${rand}`;
 }

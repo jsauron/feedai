@@ -9,7 +9,8 @@ from datetime import date
 from threading import Lock
 
 _lock = Lock()
-_ip_hits: dict[str, list[float]] = defaultdict(list)
+_analyze_hits: dict[str, list[float]] = defaultdict(list)
+_caption_hits: dict[str, list[float]] = defaultdict(list)
 _openai_day: str = ""
 _openai_count: int = 0
 
@@ -37,25 +38,58 @@ def client_ip(request) -> str:
     return "unknown"
 
 
-def check_analyze_rate_limit(ip: str) -> None:
-    max_requests = _env_int("ANALYZE_MAX_REQUESTS_PER_HOUR", 20)
-    window_sec = _env_int("ANALYZE_RATE_LIMIT_WINDOW_SEC", 3600)
+def _rate_limit(
+    bucket: dict[str, list[float]],
+    ip: str,
+    *,
+    max_requests: int,
+    window_sec: int,
+    label: str,
+) -> None:
     if max_requests <= 0:
         return
 
     now = time.time()
     with _lock:
-        recent = [t for t in _ip_hits[ip] if now - t < window_sec]
+        recent = [t for t in bucket[ip] if now - t < window_sec]
         if len(recent) >= max_requests:
+            wait_min = max(1, int((window_sec - (now - recent[0]) + 59) // 60))
             raise RateLimitExceeded(
-                f"Trop de requêtes d'analyse. Réessayez dans quelques minutes (max {max_requests}/h)."
+                f"Trop de requêtes {label}. Réessayez dans ~{wait_min} min (max {max_requests}/h)."
             )
-        _ip_hits[ip] = recent + [now]
+        bucket[ip] = recent + [now]
+
+
+def check_analyze_rate_limit(ip: str) -> None:
+    """Par lot de 5 photos = 1 requête. 0 = illimité (recommandé en dev local)."""
+    max_requests = _env_int("ANALYZE_MAX_REQUESTS_PER_HOUR", 0)
+    window_sec = _env_int("ANALYZE_RATE_LIMIT_WINDOW_SEC", 3600)
+    _rate_limit(
+        _analyze_hits,
+        ip,
+        max_requests=max_requests,
+        window_sec=window_sec,
+        label="d'analyse",
+    )
+
+
+def check_captions_rate_limit(ip: str) -> None:
+    """Quota séparé des lots d'analyse (légendes à la demande)."""
+    max_requests = _env_int("CAPTIONS_MAX_REQUESTS_PER_HOUR", 0)
+    window_sec = _env_int("CAPTIONS_RATE_LIMIT_WINDOW_SEC", 3600)
+    _rate_limit(
+        _caption_hits,
+        ip,
+        max_requests=max_requests,
+        window_sec=window_sec,
+        label="de légendes",
+    )
 
 
 def try_acquire_openai_slot() -> bool:
     """Réserve un slot quotidien OpenAI. False = quota atteint, utiliser le mock."""
-    max_daily = _env_int("OPENAI_MAX_CALLS_PER_DAY", 50)
+    # 0 = illimité. 50 photos ≈ 50 appels OpenAI : ne pas plafonner à 50 en dev.
+    max_daily = _env_int("OPENAI_MAX_CALLS_PER_DAY", 0)
     if max_daily <= 0:
         return True
 

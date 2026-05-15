@@ -5,17 +5,44 @@ import * as Sharing from 'expo-sharing';
 import JSZip from 'jszip';
 import { Alert } from 'react-native';
 
-import { formatPublicationOrder, getOrderedPhotos } from '@/lib/feed-utils';
-import type { FeedPhoto } from '@/stores/feedStore';
+import { decodeBase64ToBytes } from '@/lib/file-bytes';
+import { prepareUriForInstagramFeed } from '@/lib/instagram-format';
+import {
+  formatPublicationOrder,
+  getPhotosForSlot,
+  getVariantSlots,
+} from '@/lib/feed-utils';
+import type { FeedPhoto, FeedSlot, FeedVariant } from '@/stores/feedStore';
+
+export type ExportOptions = {
+  /** Préfixe / marque FeedAI sur les noms de fichiers exportés (ZIP, etc.). */
+  includeWatermark?: boolean;
+};
 
 async function readPhotoBytes(uri: string): Promise<Uint8Array> {
   const file = new File(uri);
+  if (!file.exists) {
+    throw new Error('Fichier image introuvable sur l’appareil.');
+  }
   const buffer = await file.arrayBuffer();
   return new Uint8Array(buffer);
 }
 
-export async function copyPublicationOrder(photos: FeedPhoto[], photoIds: string[]): Promise<void> {
-  const text = formatPublicationOrder(photos, photoIds);
+async function assertShareableUri(uri: string): Promise<string> {
+  const file = new File(uri);
+  if (!file.exists) {
+    throw new Error('Image introuvable. Réexporte le feed ou relance l’analyse.');
+  }
+  return uri;
+}
+
+async function instagramReadyUri(uri: string): Promise<string> {
+  const ok = await assertShareableUri(uri);
+  return prepareUriForInstagramFeed(ok);
+}
+
+export async function copyPublicationOrder(photos: FeedPhoto[], variant: FeedVariant): Promise<void> {
+  const text = formatPublicationOrder(photos, variant);
   await Clipboard.setStringAsync(text);
 }
 
@@ -26,49 +53,83 @@ export async function shareSinglePhoto(photo: FeedPhoto, index: number): Promise
 export async function shareForInstagram(photo: FeedPhoto, index: number): Promise<void> {
   const canShare = await Sharing.isAvailableAsync();
   if (!canShare) {
-    Alert.alert('Partage indisponible', 'Le partage n’est pas supporté sur cet appareil.');
-    return;
+    throw new Error('Le partage n’est pas disponible sur cet appareil.');
   }
-  await Sharing.shareAsync(photo.uri, {
+  const uri = await instagramReadyUri(photo.uri);
+  await Sharing.shareAsync(uri, {
     mimeType: 'image/jpeg',
-    dialogTitle: `Publier sur Instagram — photo ${index + 1}`,
+    dialogTitle: `Publier sur Instagram — publication ${index + 1}`,
     UTI: 'public.jpeg',
   });
+}
+
+/** Partage toutes les images d’un carrousel (une par une via la feuille de partage). */
+export async function shareSlotPhotos(
+  photos: FeedPhoto[],
+  slot: FeedSlot,
+  slotIndex: number,
+): Promise<void> {
+  const slotPhotos = getPhotosForSlot(photos, slot);
+  if (slotPhotos.length === 0) {
+    throw new Error('Aucune photo dans cette publication.');
+  }
+  for (let i = 0; i < slotPhotos.length; i++) {
+    await shareForInstagram(slotPhotos[i], slotIndex);
+  }
 }
 
 export async function savePhotoToLibrary(photo: FeedPhoto): Promise<void> {
   const permission = await MediaLibrary.requestPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert('Accès refusé', 'Autorise l’accès à la photothèque pour enregistrer les images.');
-    return;
+    throw new Error('Autorise l’accès à la photothèque pour enregistrer les images.');
   }
-  await MediaLibrary.saveToLibraryAsync(photo.uri);
+  await MediaLibrary.saveToLibraryAsync(await instagramReadyUri(photo.uri));
+}
+
+function exportFileName(slotIndex: number, photoIndex: number, multi: boolean, includeWatermark: boolean): string {
+  const prefix = String(slotIndex + 1).padStart(2, '0');
+  const suffix = multi ? `-${photoIndex + 1}` : '';
+  const base = `${prefix}${suffix}.jpg`;
+  return includeWatermark ? `feedai-${base}` : base;
 }
 
 export async function exportFeedZip(
   photos: FeedPhoto[],
-  photoIds: string[],
+  variant: FeedVariant,
   feedId: string,
+  options: ExportOptions = {},
 ): Promise<void> {
-  const ordered = getOrderedPhotos(photos, photoIds);
-  if (ordered.length === 0) {
-    Alert.alert('Rien à exporter', 'Ce feed ne contient aucune photo.');
-    return;
+  const includeWatermark = options.includeWatermark !== false;
+  const slots = getVariantSlots(variant, photos);
+  const fileEntries: { name: string; uri: string }[] = [];
+
+  slots.forEach((slot, slotIndex) => {
+    const slotPhotos = getPhotosForSlot(photos, slot);
+    slotPhotos.forEach((photo, photoIndex) => {
+      fileEntries.push({
+        name: exportFileName(slotIndex, photoIndex, slotPhotos.length > 1, includeWatermark),
+        uri: photo.uri,
+      });
+    });
+  });
+
+  if (fileEntries.length === 0) {
+    throw new Error('Ce feed ne contient aucune photo.');
   }
 
   const canShare = await Sharing.isAvailableAsync();
   if (!canShare) {
-    Alert.alert('Partage indisponible', 'Le partage n’est pas supporté sur cet appareil.');
-    return;
+    throw new Error('Le partage n’est pas disponible sur cet appareil.');
   }
 
   const zip = new JSZip();
-  for (let i = 0; i < ordered.length; i++) {
-    const bytes = await readPhotoBytes(ordered[i].uri);
-    zip.file(`feedai-${String(i + 1).padStart(2, '0')}.jpg`, bytes);
+  for (const entry of fileEntries) {
+    const exportUri = await instagramReadyUri(entry.uri);
+    const bytes = await readPhotoBytes(exportUri);
+    zip.file(entry.name, bytes);
   }
 
-  zip.file('ordre-publication.txt', formatPublicationOrder(photos, photoIds));
+  zip.file('ordre-publication.txt', formatPublicationOrder(photos, variant));
 
   const base64 = await zip.generateAsync({ type: 'base64' });
   const exportDir = new Directory(Paths.cache, 'feedai-exports');
@@ -79,7 +140,8 @@ export async function exportFeedZip(
   if (zipFile.exists) {
     zipFile.delete();
   }
-  zipFile.write(base64, { encoding: 'base64' });
+  zipFile.create({ overwrite: true });
+  zipFile.write(decodeBase64ToBytes(base64));
 
   await Sharing.shareAsync(zipFile.uri, {
     mimeType: 'application/zip',
@@ -87,14 +149,15 @@ export async function exportFeedZip(
   });
 }
 
-export async function saveAllToLibrary(photos: FeedPhoto[], photoIds: string[]): Promise<void> {
+export async function saveAllToLibrary(photos: FeedPhoto[], variant: FeedVariant): Promise<void> {
   const permission = await MediaLibrary.requestPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert('Accès refusé', 'Autorise l’accès à la photothèque pour enregistrer les images.');
-    return;
+    throw new Error('Autorise l’accès à la photothèque pour enregistrer les images.');
   }
-  const ordered = getOrderedPhotos(photos, photoIds);
-  for (const photo of ordered) {
-    await MediaLibrary.saveToLibraryAsync(photo.uri);
+  const slots = getVariantSlots(variant, photos);
+  for (const slot of slots) {
+    for (const photo of getPhotosForSlot(photos, slot)) {
+      await MediaLibrary.saveToLibraryAsync(await instagramReadyUri(photo.uri));
+    }
   }
 }

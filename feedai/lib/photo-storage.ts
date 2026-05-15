@@ -1,13 +1,10 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 const PHOTO_DIR_NAME = 'feedai-photos';
+const PERSISTED_MARKERS = [PHOTO_DIR_NAME, 'feedai-graded', 'feedai-originals'] as const;
 
-export async function makePhotoId(): Promise<string> {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-export function makePhotoIdSync(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+export function isPersistedPhotoUri(uri: string): boolean {
+  return PERSISTED_MARKERS.some((marker) => uri.includes(marker));
 }
 
 /** Copie une image vers le stockage persistant de l'app (survit aux redémarrages). */
@@ -18,7 +15,7 @@ export async function persistPhotoUri(uri: string, id: string): Promise<string> 
   }
   const dest = new File(dir, `${id}.jpg`);
   if (dest.exists) {
-    dest.delete();
+    return dest.uri;
   }
   const src = new File(uri);
   src.copy(dest);
@@ -27,11 +24,20 @@ export async function persistPhotoUri(uri: string, id: string): Promise<string> 
 
 export async function persistFeedPhotos<T extends { id: string; uri: string }>(
   photos: T[],
+  onProgress?: (current: number, total: number) => void,
 ): Promise<T[]> {
-  return Promise.all(
-    photos.map(async (photo) => ({
+  const out: T[] = [];
+  for (let i = 0; i < photos.length; i++) {
+    const photo = photos[i];
+    onProgress?.(i + 1, photos.length);
+    if (isPersistedPhotoUri(photo.uri)) {
+      out.push(photo);
+      continue;
+    }
+    out.push({
       ...photo,
       uri: await persistPhotoUri(photo.uri, photo.id),
-    })),
-  );
+    });
+  }
+  return out;
 }

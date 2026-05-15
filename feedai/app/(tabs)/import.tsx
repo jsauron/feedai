@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PhotoPicker } from '@/components/import/PhotoPicker';
+import { SCREEN_TOP_GAP } from '@/hooks/useScreenTopPadding';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { usePhotoStore } from '@/stores/photoStore';
@@ -16,11 +17,11 @@ export default function ImportScreen() {
       Alert.alert('Aucune photo', 'Ajoute au moins une image avant de continuer.');
       return;
     }
-    router.push('/styles');
+    router.push('/(tabs)/styles');
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Text style={styles.title}>Importer</Text>
         <Text style={styles.sub}>Sélection multiple, compression 1200px / qualité 0.7 côté client.</Text>
@@ -46,7 +47,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   header: {
-    paddingTop: 8,
+    paddingTop: SCREEN_TOP_GAP,
     paddingBottom: 16,
     gap: 8,
   },

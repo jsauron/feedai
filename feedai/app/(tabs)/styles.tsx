@@ -1,52 +1,97 @@
-import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StyleCard } from '@/components/feed/StyleCard';
+import { GradeIntensityPanel } from '@/components/styles/GradeIntensityPanel';
+import { SCREEN_TOP_GAP } from '@/hooks/useScreenTopPadding';
 import { Button } from '@/components/ui/Button';
-import { VISUAL_STYLES } from '@/constants/styles';
+import { getStyleById, VISUAL_STYLES } from '@/constants/styles';
 import { theme } from '@/constants/theme';
+import { useFeedStore } from '@/stores/feedStore';
 import { usePhotoStore } from '@/stores/photoStore';
 import { useStyleStore } from '@/stores/styleStore';
 
 export default function StylesScreen() {
   const router = useRouter();
-  const photos = usePhotoStore((s) => s.photos);
+  const { feedId } = useLocalSearchParams<{ feedId?: string }>();
+  const importPhotos = usePhotoStore((s) => s.photos);
+  const hasHydrated = useFeedStore((s) => s._hasHydrated);
+  const reanalyzeFeed = useFeedStore((s) => (feedId ? s.getFeed(feedId) : undefined));
+  const isReanalyze = Boolean(feedId && reanalyzeFeed);
+  const photoCount = isReanalyze ? reanalyzeFeed!.photos.length : importPhotos.length;
+
   const selectedStyleId = useStyleStore((s) => s.selectedStyleId);
-  const artisticDirection = useStyleStore((s) => s.artisticDirection);
+  const gradeIntensity = useStyleStore((s) => s.gradeIntensity);
   const setStyleId = useStyleStore((s) => s.setStyleId);
-  const setArtisticDirection = useStyleStore((s) => s.setArtisticDirection);
+  const setGradeIntensity = useStyleStore((s) => s.setGradeIntensity);
+
+  const previewUri =
+    isReanalyze && reanalyzeFeed?.photos[0]
+      ? (reanalyzeFeed.photos[0].originalUri ?? reanalyzeFeed.photos[0].uri)
+      : importPhotos[0]?.uri ?? null;
+
+  useEffect(() => {
+    if (!reanalyzeFeed) return;
+    setStyleId(reanalyzeFeed.styleId);
+    if (reanalyzeFeed.gradeIntensity != null) {
+      setGradeIntensity(reanalyzeFeed.gradeIntensity);
+    }
+  }, [reanalyzeFeed?.id, setGradeIntensity, setStyleId]);
+
+  useEffect(() => {
+    if (!feedId || !hasHydrated || reanalyzeFeed) return;
+    Alert.alert('Feed introuvable', 'Ce feed n’existe plus sur cet appareil.', [
+      { text: 'OK', onPress: () => router.replace('/(tabs)/styles') },
+    ]);
+  }, [feedId, hasHydrated, reanalyzeFeed, router]);
+
+  const navigateToAnalyzeRef = useRef(false);
 
   const onGenerate = useCallback(() => {
-    if (photos.length === 0) {
+    if (navigateToAnalyzeRef.current) {
+      return;
+    }
+    navigateToAnalyzeRef.current = true;
+    setTimeout(() => {
+      navigateToAnalyzeRef.current = false;
+    }, 3000);
+
+    const runToken = Date.now();
+    if (isReanalyze && feedId) {
+      router.push(`/(tabs)/analyze?feedId=${feedId}&run=${runToken}`);
+      return;
+    }
+    if (importPhotos.length === 0) {
       Alert.alert('Photos manquantes', 'Importe des photos avant de choisir un style.', [
-        { text: 'Importer', onPress: () => router.push('/import') },
+        { text: 'Importer', onPress: () => router.push('/(tabs)/import') },
       ]);
       return;
     }
-    router.push('/analyze');
-  }, [photos.length, router]);
+    router.push(`/(tabs)/analyze?run=${runToken}`);
+  }, [feedId, importPhotos.length, isReanalyze, router]);
+
+  const currentStyle = getStyleById(selectedStyleId);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>Style visuel</Text>
-          <Text style={styles.sub}>Choisis un preset ou décris l’ambiance souhaitée.</Text>
+          <Text style={styles.title}>{isReanalyze ? 'Ré-appliquer un style' : 'Style visuel'}</Text>
+          <Text style={styles.sub}>
+            {isReanalyze
+              ? `${photoCount} photo${photoCount > 1 ? 's' : ''} — choisis un preset, la direction artistique est intégrée automatiquement.`
+              : 'Un preset = retouche, scoring et ambiance. Aucun réglage supplémentaire à saisir.'}
+          </Text>
         </View>
 
-        <View style={styles.directionWrap}>
-          <Text style={styles.label}>Direction artistique (optionnel)</Text>
-          <TextInput
-            placeholder="Ex: feed vacances Grèce, ambiance dorée et légère…"
-            placeholderTextColor={theme.text.muted}
-            style={styles.input}
-            value={artisticDirection}
-            onChangeText={setArtisticDirection}
-            multiline
-          />
-        </View>
+        <GradeIntensityPanel
+          styleId={selectedStyleId}
+          previewSourceUri={previewUri}
+          intensity={gradeIntensity}
+          onIntensityChange={setGradeIntensity}
+        />
 
         <View style={styles.list}>
           {VISUAL_STYLES.map((s) => (
@@ -62,8 +107,13 @@ export default function StylesScreen() {
 
       <View style={styles.footer}>
         <Button
-          title={`Générer mon feed (${photos.length || 0} photo${photos.length > 1 ? 's' : ''})`}
+          title={
+            isReanalyze
+              ? `Ré-appliquer « ${currentStyle?.name ?? selectedStyleId} »`
+              : `Générer mon feed (${photoCount || 0} photo${photoCount > 1 ? 's' : ''})`
+          }
           onPress={onGenerate}
+          disabled={photoCount === 0}
         />
       </View>
     </SafeAreaView>
@@ -81,7 +131,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   header: {
-    paddingTop: 8,
+    paddingTop: SCREEN_TOP_GAP,
     paddingBottom: 12,
     gap: 8,
   },
@@ -95,27 +145,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: theme.text.secondary,
-  },
-  directionWrap: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  label: {
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 13,
-    color: theme.text.secondary,
-  },
-  input: {
-    minHeight: 72,
-    borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: 12,
-    padding: 14,
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 15,
-    color: theme.text.primary,
-    backgroundColor: theme.bg.card,
-    textAlignVertical: 'top',
   },
   list: {
     gap: 10,

@@ -10,41 +10,41 @@ import os
 
 from openai import AsyncOpenAI
 
-SCORING_PROMPT = """
-Tu es un directeur artistique expert en photographie Instagram.
-Analyse cette photo et retourne UNIQUEMENT un JSON avec ces scores (0-100) :
-{
-  "sharpness": int,
-  "exposure": int,
-  "composition": int,
-  "aesthetic": int,
-  "naturalness": int,
-  "overall": int,
-  "category": string,
-  "reject": boolean,
-  "reason": string
-}
-category: "portrait" | "landscape" | "lifestyle" | "sport" | "detail" | "selfie"
-Ne modifie JAMAIS l'apparence physique des personnes dans tes analyses.
-"""
+from services.feed_prompts import SCORING_SYSTEM_PROMPT, build_scoring_user_message
+from services.image_tokens import resize_for_openai
 
 
-async def score_with_openai(image_bytes: bytes) -> dict:
+async def score_with_openai(
+    image_bytes: bytes,
+    style_id: str = "natural_editorial",
+    artistic_direction: str = "",
+) -> dict:
     client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    b64 = base64.b64encode(image_bytes).decode("utf-8")
+    compact = resize_for_openai(image_bytes)
+    b64 = base64.b64encode(compact).decode("utf-8")
     response = await client.chat.completions.create(
-        model="gpt-4o",
+        model="gpt-4o-mini",
         messages=[
-            {"role": "system", "content": SCORING_PROMPT},
+            {"role": "system", "content": SCORING_SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Analyse cette photo."},
-                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                    {
+                        "type": "text",
+                        "text": build_scoring_user_message(style_id, artistic_direction),
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/jpeg;base64,{b64}",
+                            "detail": "low",
+                        },
+                    },
                 ],
             },
         ],
-        max_tokens=300,
+        max_tokens=140,
+        temperature=0.2,
     )
     raw = response.choices[0].message.content or "{}"
     start = raw.find("{")

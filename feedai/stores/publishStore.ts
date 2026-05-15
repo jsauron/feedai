@@ -14,11 +14,12 @@ export type FeedPublishPlan = {
 
 type PublishState = {
   plans: Record<string, FeedPublishPlan>;
-  initPlan: (feedId: string, photoIds: string[]) => void;
+  initPlan: (feedId: string, heroPhotoIds: string[]) => void;
   getPlan: (feedId: string) => FeedPublishPlan;
-  markPosted: (feedId: string, photoId: string) => void;
   togglePosted: (feedId: string, photoId: string) => void;
   setSchedule: (feedId: string, photoId: string, schedule: PhotoSchedule) => void;
+  clearPlanForFeed: (feedId: string) => void;
+  removePhotoFromPlan: (feedId: string, photoId: string) => void;
 };
 
 const emptyPlan = (): FeedPublishPlan => ({
@@ -30,33 +31,25 @@ export const usePublishStore = create<PublishState>()(
   persist(
     (set, get) => ({
       plans: {},
-      initPlan: (feedId, photoIds) => {
-        if (get().plans[feedId]) return;
-        const schedules: Record<string, PhotoSchedule> = {};
-        photoIds.forEach((id) => {
-          schedules[id] = { scheduledAt: null, notificationId: null };
-        });
-        set((state) => ({
-          plans: {
-            ...state.plans,
-            [feedId]: { postedPhotoIds: [], schedules },
-          },
-        }));
-      },
-      getPlan: (feedId) => get().plans[feedId] ?? emptyPlan(),
-      markPosted: (feedId, photoId) =>
+      initPlan: (feedId, heroPhotoIds) => {
         set((state) => {
-          const plan = state.plans[feedId] ?? emptyPlan();
-          const posted = plan.postedPhotoIds.includes(photoId)
-            ? plan.postedPhotoIds
-            : [...plan.postedPhotoIds, photoId];
+          const existing = state.plans[feedId] ?? emptyPlan();
+          const schedules = { ...existing.schedules };
+          heroPhotoIds.forEach((id) => {
+            if (!schedules[id]) {
+              schedules[id] = { scheduledAt: null, notificationId: null };
+            }
+          });
+          const postedPhotoIds = existing.postedPhotoIds.filter((id) => heroPhotoIds.includes(id));
           return {
             plans: {
               ...state.plans,
-              [feedId]: { ...plan, postedPhotoIds: posted },
+              [feedId]: { postedPhotoIds, schedules },
             },
           };
-        }),
+        });
+      },
+      getPlan: (feedId) => get().plans[feedId] ?? emptyPlan(),
       togglePosted: (feedId, photoId) =>
         set((state) => {
           const plan = state.plans[feedId] ?? emptyPlan();
@@ -79,6 +72,27 @@ export const usePublishStore = create<PublishState>()(
               [feedId]: {
                 ...plan,
                 schedules: { ...plan.schedules, [photoId]: schedule },
+              },
+            },
+          };
+        }),
+      clearPlanForFeed: (feedId) =>
+        set((state) => {
+          const next = { ...state.plans };
+          delete next[feedId];
+          return { plans: next };
+        }),
+      removePhotoFromPlan: (feedId, photoId) =>
+        set((state) => {
+          const plan = state.plans[feedId];
+          if (!plan) return state;
+          const { [photoId]: _removed, ...schedules } = plan.schedules;
+          return {
+            plans: {
+              ...state.plans,
+              [feedId]: {
+                postedPhotoIds: plan.postedPhotoIds.filter((id) => id !== photoId),
+                schedules,
               },
             },
           };

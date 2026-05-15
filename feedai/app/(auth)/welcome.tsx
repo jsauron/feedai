@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { MotiView } from 'moti';
 import { useRef, useState } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -11,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FeedAILogo } from '@/components/brand/FeedAILogo';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { setOnboardingComplete } from '@/lib/onboarding';
@@ -64,12 +66,6 @@ export default function WelcomeScreen() {
     },
   });
 
-  const heroStyle = useAnimatedStyle(() => {
-    const translateY = interpolate(scrollX.value, [0, WINDOW_WIDTH], [0, -6], Extrapolation.CLAMP);
-    const scale = interpolate(scrollX.value, [0, WINDOW_WIDTH, WINDOW_WIDTH * 2], [1, 0.98, 1], Extrapolation.CLAMP);
-    return { transform: [{ translateY }, { scale }] };
-  });
-
   const goNext = () => {
     if (index < SLIDES.length - 1) {
       const next = index + 1;
@@ -88,9 +84,22 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.topBar}>
+        <View style={styles.topBarSpacer} />
         <Pressable onPress={() => void finish()} hitSlop={12}>
           <Text style={styles.skip}>Passer</Text>
         </Pressable>
+      </View>
+
+      <View style={styles.landingHero}>
+        <MotiView
+          from={{ opacity: 0.25, scale: 0.88 }}
+          animate={{ opacity: 0.5, scale: 1.12 }}
+          transition={{ type: 'timing', duration: 2400, loop: true }}
+          style={styles.glow}
+          pointerEvents="none"
+        />
+        <FeedAILogo variant="grid" size="landing" />
+        <Text style={styles.heroTagline}>Ton feed Instagram, stylisé</Text>
       </View>
 
       <Animated.ScrollView
@@ -100,15 +109,13 @@ export default function WelcomeScreen() {
         showsHorizontalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        style={styles.pager}
         onMomentumScrollEnd={(e) => {
           const i = Math.round(e.nativeEvent.contentOffset.x / WINDOW_WIDTH);
           setIndex(i);
         }}>
-        {SLIDES.map((slide, i) => (
+        {SLIDES.map((slide) => (
           <View key={slide.title} style={[styles.slide, { width: WINDOW_WIDTH }]}>
-            <Animated.View style={[styles.hero, i === 0 && heroStyle]}>
-              <Text style={styles.emoji}>{['✦', '◇', '◎'][i]}</Text>
-            </Animated.View>
             <Text style={styles.title}>{slide.title}</Text>
             <Text style={styles.body}>{slide.body}</Text>
           </View>
@@ -138,43 +145,69 @@ const styles = StyleSheet.create({
   topBar: {
     paddingHorizontal: 20,
     paddingTop: 4,
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  topBarSpacer: {
+    flex: 1,
   },
   skip: {
     color: theme.text.secondary,
     fontFamily: 'DMSans_500Medium',
     fontSize: 15,
   },
+  landingHero: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 8,
+    paddingBottom: 20,
+    minHeight: 248,
+  },
+  glow: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: theme.accent.primary,
+    opacity: 0.12,
+  },
+  heroTagline: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 15,
+    color: theme.text.secondary,
+    marginTop: 4,
+    letterSpacing: 0.3,
+  },
+  pager: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   slide: {
     paddingHorizontal: 28,
-    paddingTop: 24,
-  },
-  hero: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  emoji: {
-    fontSize: 56,
-    color: theme.accent.primary,
-    opacity: 0.95,
+    paddingTop: 8,
+    justifyContent: 'flex-start',
   },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',
-    fontSize: 32,
-    lineHeight: 40,
+    fontSize: 28,
+    lineHeight: 36,
     color: theme.text.primary,
-    marginBottom: 16,
+    marginBottom: 12,
+    textAlign: 'center',
   },
   body: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 17,
-    lineHeight: 26,
+    fontSize: 16,
+    lineHeight: 24,
     color: theme.text.secondary,
+    textAlign: 'center',
   },
   footer: {
     paddingHorizontal: 24,
     paddingBottom: 12,
     gap: 16,
+    marginTop: 'auto',
   },
   dots: {
     flexDirection: 'row',

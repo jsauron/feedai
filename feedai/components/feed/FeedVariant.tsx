@@ -3,15 +3,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/constants/theme';
 
 type Props = {
-  index: number;
+  label: string;
   selected: boolean;
   onPress: () => void;
 };
 
-export function FeedVariantTab({ index, selected, onPress }: Props) {
+export function FeedVariantTab({ label, selected, onPress }: Props) {
   return (
     <Pressable onPress={onPress} style={[styles.tab, selected && styles.tabSelected]}>
-      <Text style={[styles.label, selected && styles.labelSelected]}>Variante {index + 1}</Text>
+      <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
     </Pressable>
   );
 }

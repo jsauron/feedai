@@ -1,8 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { BrandedLoader } from '@/components/brand/BrandedLoader';
 import { getOnboardingComplete } from '@/lib/onboarding';
 
 export default function Index() {
@@ -24,11 +23,7 @@ export default function Index() {
   }, []);
 
   if (!ready) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg.primary, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={theme.accent.primary} />
-      </View>
-    );
+    return <BrandedLoader message="Ouverture de FeedAI…" subMessage="Un instant" />;
   }
 
   if (onboardingDone) {

@@ -22,7 +22,7 @@ import {
   savePhotoToLibrary,
   shareSinglePhoto,
 } from '@/lib/export';
-import { getOrderedPhotos } from '@/lib/feed-utils';
+import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
 import { useFeedStore } from '@/stores/feedStore';
 
 export default function ExportScreen() {
@@ -43,8 +43,16 @@ export default function ExportScreen() {
   }
 
   const variant = feed.variants[feed.activeVariantIndex];
-  const photoIds = variant?.photoIds ?? [];
-  const ordered = getOrderedPhotos(feed.photos, photoIds);
+  if (!variant) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Text style={styles.title}>Aucune variante</Text>
+        <Button title="Retour" onPress={() => router.back()} />
+      </SafeAreaView>
+    );
+  }
+  const slots = getVariantSlots(variant, feed.photos);
+  const ordered = slots.flatMap((slot) => getPhotosForSlot(feed.photos, slot));
 
   const run = async (action: () => Promise<void>, successMessage?: string) => {
     setBusy(true);
@@ -61,16 +69,17 @@ export default function ExportScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Exporter</Text>
         <Text style={styles.sub}>
-          {ordered.length} photo(s) — ordre de publication actuel (variante{' '}
-          {feed.activeVariantIndex + 1}).
+          {ordered.length} photo(s) — format portrait 4:5 (1080×1350) pour Instagram · variante{' '}
+          {feed.activeVariantIndex + 1}.
         </Text>
 
         <View style={styles.watermarkRow}>
           <View style={styles.watermarkText}>
             <Text style={styles.watermarkLabel}>Watermark FeedAI</Text>
-            <Text style={styles.watermarkHint}>Désactivable en premium (bientôt).</Text>
+            <Text style={styles.watermarkHint}>
+              Ajoute le préfixe « feedai- » aux fichiers du ZIP exporté.
+            </Text>
           </View>
           <Switch
             value={watermark}
@@ -83,11 +92,15 @@ export default function ExportScreen() {
         <View style={styles.actions}>
           <Button
             title="Guide publication Instagram"
-            onPress={() => router.push(`/feed/publish?id=${feed.id}`)}
+            onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
             title="Exporter tout (ZIP)"
-            onPress={() => void run(() => exportFeedZip(feed.photos, photoIds, feed.id))}
+            onPress={() =>
+              void run(() =>
+                exportFeedZip(feed.photos, variant, feed.id, { includeWatermark: watermark }),
+              )
+            }
             disabled={busy}
           />
           <Button
@@ -95,7 +108,7 @@ export default function ExportScreen() {
             variant="ghost"
             onPress={() =>
               void run(
-                () => copyPublicationOrder(feed.photos, photoIds),
+                () => copyPublicationOrder(feed.photos, variant),
                 'Ordre copié dans le presse-papiers.',
               )
             }
@@ -106,7 +119,7 @@ export default function ExportScreen() {
             variant="ghost"
             onPress={() =>
               void run(
-                () => saveAllToLibrary(feed.photos, photoIds),
+                () => saveAllToLibrary(feed.photos, variant),
                 `${ordered.length} photo(s) enregistrée(s).`,
               )
             }
@@ -217,7 +230,7 @@ const styles = StyleSheet.create({
   },
   thumb: {
     width: 52,
-    height: 52,
+    height: 65,
     borderRadius: 6,
   },
   photoMeta: {

@@ -1,31 +1,41 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs } from 'expo-router';
-import React from 'react';
+import type { ComponentProps } from 'react';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from '@/constants/theme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 
 function TabBarIcon(props: {
-  name: React.ComponentProps<typeof FontAwesome>['name'];
+  name: ComponentProps<typeof FontAwesome>['name'];
   color: string;
 }) {
   return <FontAwesome size={22} style={{ marginBottom: -2 }} {...props} />;
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 8 : 4);
+
   return (
     <Tabs
       screenOptions={{
-        headerShown: useClientOnlyValue(false, true),
+        headerShown: false,
         tabBarActiveTintColor: theme.accent.primary,
         tabBarInactiveTintColor: theme.text.muted,
         tabBarStyle: {
           backgroundColor: theme.bg.secondary,
           borderTopColor: theme.border,
+          borderTopWidth: 1,
+          paddingTop: 6,
+          paddingBottom: bottomInset,
+          height: 52 + bottomInset,
         },
-        headerStyle: { backgroundColor: theme.bg.primary },
-        headerTintColor: theme.text.primary,
-        headerTitleStyle: { fontFamily: 'DMSans_600SemiBold' },
+        tabBarLabelStyle: {
+          fontFamily: 'DMSans_500Medium',
+          fontSize: 11,
+          marginBottom: 2,
+        },
       }}>
       <Tabs.Screen
         name="index"
@@ -53,6 +63,21 @@ export default function TabLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="feed"
+        options={{
+          href: null,
+          headerShown: false,
+        }}
+      />
+      <Tabs.Screen
+        name="analyze"
+        options={{
+          href: null,
+          headerShown: false,
+          tabBarStyle: { display: 'none' },
         }}
       />
     </Tabs>

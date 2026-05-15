@@ -1,3 +1,5 @@
+from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -19,7 +21,8 @@ class AnalyzedPhoto(BaseModel):
     width: int = 0
     height: int = 0
     scores: PhotoScores
+    graded_image_base64: Optional[str] = None
 
 
 class AnalyzeResponse(BaseModel):
-    photos: list[AnalyzedPhoto]
+    photos: List[AnalyzedPhoto]

@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   },
   thumbWrap: {
     width: '30%',
-    aspectRatio: 1,
+    aspectRatio: 4 / 5,
     borderRadius: 6,
     overflow: 'hidden',
     backgroundColor: theme.bg.elevated,

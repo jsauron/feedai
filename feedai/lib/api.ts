@@ -1,33 +1,56 @@
-import type { FeedPhoto, FeedVariant } from '@/stores/feedStore';
+import type { FeedPhoto, FeedSlot, FeedVariant } from '@/stores/feedStore';
 import type { ImportedPhoto } from '@/stores/photoStore';
+
+import * as ImageManipulator from 'expo-image-manipulator';
+
+import type { CaptionTone } from '@/constants/captions';
+import type { HashtagMode } from '@/constants/hashtags';
+import { getApiAuthHeaders } from '@/lib/api-auth';
+import { dedupeIds } from '@/lib/feed-utils';
+import { selectPhotosForFeed } from '@/lib/photo-selection';
+import { saveGradedImageBase64 } from '@/lib/graded-storage';
+import { persistOriginalPhotoUri } from '@/lib/original-storage';
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
 const BATCH_SIZE = 5;
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 120_000;
+const SECONDS_PER_BATCH_ESTIMATE = 15;
 
-export type AnalyzeResponse = {
-  photos: FeedPhoto[];
+type AnalyzePhotoResponse = {
+  id: string;
+  scores: FeedPhoto['scores'];
+  graded_image_base64?: string | null;
+  width?: number;
+  height?: number;
 };
 
-export type GenerateFeedResponse = {
-  variants: { id: string; photo_ids: string[] }[];
-};
-
-export type PipelineProgress = {
+export type PipelineProgressUpdate = {
   step: number;
   label: string;
+  batchIndex?: number;
+  batchTotal?: number;
+  photosProcessed?: number;
+  photoTotal?: number;
 };
 
-const STEPS: PipelineProgress[] = [
-  { step: 0, label: 'Analyse de tes photos…' },
-  { step: 1, label: 'Détection des meilleures…' },
-  { step: 2, label: 'Application du style…' },
-  { step: 3, label: 'Génération du feed…' },
+const STEP_LABELS = [
+  'Analyse & classement Pinterest…',
+  'Sélection des meilleures…',
+  'Retouche lumière & couleurs…',
+  'Structure du feed (carrousels & rythme)…',
+  'Finalisation…',
 ];
 
-export function getPipelineSteps(): PipelineProgress[] {
-  return STEPS;
+export function getPipelineSteps(): { step: number; label: string }[] {
+  return STEP_LABELS.map((label, step) => ({ step, label }));
 }
+
+export function estimatePipelineSeconds(photoCount: number): number {
+  const batches = Math.max(1, Math.ceil(photoCount / BATCH_SIZE));
+  return batches * SECONDS_PER_BATCH_ESTIMATE + 8;
+}
+
+export type PipelineProgressCallback = (update: PipelineProgressUpdate) => void;
 
 async function readApiError(res: Response, fallback: string): Promise<string> {
   const text = await res.text();
@@ -63,7 +86,16 @@ async function fetchWithTimeout(url: string, init: RequestInit, label: string): 
   }
 
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
+    const authHeaders = await getApiAuthHeaders();
+    const extra =
+      init.body instanceof FormData
+        ? authHeaders
+        : { ...authHeaders, ...(init.headers as Record<string, string> | undefined) };
+    const res = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: extra,
+    });
     if (__DEV__) {
       console.log(`[FeedAI API] ${label} ← ${res.status}`);
     }
@@ -83,17 +115,83 @@ async function fetchWithTimeout(url: string, init: RequestInit, label: string): 
   }
 }
 
-export async function checkApiHealth(): Promise<void> {
+export type ApiHealth = {
+  backendOk: boolean;
+  openaiConfigured: boolean;
+  openaiOk: boolean;
+  openaiReason?: string;
+};
+
+export async function checkApiHealth(): Promise<ApiHealth> {
   const res = await fetchWithTimeout(`${API_BASE}/health`, { method: 'GET' }, 'health');
   if (!res.ok) {
     throw new Error(`Backend injoignable (${res.status}). ${networkHint()}`);
   }
+
+  const base = (await res.json()) as { openai?: { configured?: boolean } };
+  let openaiConfigured = Boolean(base.openai?.configured);
+  let openaiOk = false;
+  let openaiReason: string | undefined;
+
+  try {
+    const aiRes = await fetchWithTimeout(`${API_BASE}/health/ai`, { method: 'GET' }, 'health-ai');
+    const ai = (await aiRes.json()) as { ok?: boolean; configured?: boolean; reason?: string };
+    openaiConfigured = Boolean(ai.configured ?? openaiConfigured);
+    openaiOk = Boolean(ai.ok);
+    openaiReason = ai.reason;
+    if (__DEV__) {
+      console.log('[FeedAI API] OpenAI', openaiOk ? 'OK' : 'KO', openaiReason ?? '');
+    }
+  } catch {
+    openaiReason = 'Test OpenAI indisponible';
+  }
+
+  return {
+    backendOk: true,
+    openaiConfigured,
+    openaiOk,
+    openaiReason,
+  };
+}
+
+export type PreviewGradeParams = {
+  uri: string;
+  styleId: string;
+  gradeIntensity: number;
+};
+
+export async function previewGrade(params: PreviewGradeParams): Promise<string> {
+  const form = new FormData();
+  form.append('photo', {
+    uri: params.uri,
+    name: 'preview.jpg',
+    type: 'image/jpeg',
+  } as unknown as Blob);
+  form.append('style_id', params.styleId);
+  form.append('grade_intensity', String(Math.max(0.35, Math.min(1, params.gradeIntensity))));
+
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/preview-grade`,
+    { method: 'POST', body: form },
+    'preview-grade',
+  );
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, `Aperçu retouche (${res.status})`));
+  }
+
+  const data = (await res.json()) as { graded_image_base64: string };
+  if (!data.graded_image_base64) {
+    throw new Error('Aperçu retouche vide');
+  }
+  return data.graded_image_base64;
 }
 
 async function uploadBatch(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
+  gradeIntensity: number,
 ): Promise<FeedPhoto[]> {
   const form = new FormData();
   form.append('photo_ids', JSON.stringify(photos.map((p) => p.id)));
@@ -105,7 +203,8 @@ async function uploadBatch(
     } as unknown as Blob);
   });
   form.append('style_id', styleId);
-  if (artisticDirection) form.append('artistic_direction', artisticDirection);
+  form.append('artistic_direction', artisticDirection);
+  form.append('grade_intensity', String(Math.max(0.35, Math.min(1, gradeIntensity))));
 
   const res = await fetchWithTimeout(
     `${API_BASE}/api/analyze`,
@@ -117,46 +216,105 @@ async function uploadBatch(
     throw new Error(await readApiError(res, `Analyse échouée (${res.status})`));
   }
 
-  const data = (await res.json()) as AnalyzeResponse;
+  const data = (await res.json()) as { photos: AnalyzePhotoResponse[] };
   const byId = new Map(photos.map((p) => [p.id, p]));
-  return data.photos.map((p) => {
+  const out: FeedPhoto[] = [];
+
+  for (const p of data.photos) {
     const local = byId.get(p.id);
-    return {
-      ...p,
-      uri: local?.uri ?? p.uri,
-      width: local?.width ?? p.width,
-      height: local?.height ?? p.height,
-    };
-  });
+    const uploadUri = local?.uri ?? '';
+    let originalUri = local?.originalUri;
+    if (uploadUri && !uploadUri.includes('feedai-graded')) {
+      originalUri = await persistOriginalPhotoUri(uploadUri, p.id);
+    } else if (
+      originalUri &&
+      !originalUri.includes('feedai-originals') &&
+      !originalUri.includes('feedai-graded')
+    ) {
+      originalUri = await persistOriginalPhotoUri(originalUri, p.id);
+    }
+    let uri = uploadUri;
+    if (p.graded_image_base64) {
+      uri = await saveGradedImageBase64(p.graded_image_base64, p.id);
+    }
+    out.push({
+      id: p.id,
+      uri,
+      originalUri: originalUri && originalUri !== uri ? originalUri : undefined,
+      width: local?.width ?? p.width ?? 0,
+      height: local?.height ?? p.height ?? 0,
+      scores: p.scores,
+      takenAt: local?.takenAt,
+      latitude: local?.latitude,
+      longitude: local?.longitude,
+      importIndex: local?.importIndex,
+    });
+  }
+
+  return out;
 }
+
+export type PhotoSelectionSummary = {
+  imported: number;
+  kept: number;
+  excluded: number;
+};
 
 export async function analyzePhotos(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
-  onStep?: (step: number) => void,
+  gradeIntensity: number,
+  onProgress?: PipelineProgressCallback,
 ): Promise<FeedPhoto[]> {
-  onStep?.(0);
+  const batchTotal = Math.max(1, Math.ceil(photos.length / BATCH_SIZE));
   const results: FeedPhoto[] = [];
 
   for (let i = 0; i < photos.length; i += BATCH_SIZE) {
+    const batchIndex = Math.floor(i / BATCH_SIZE) + 1;
     const batch = photos.slice(i, i + BATCH_SIZE);
-    const analyzed = await uploadBatch(batch, styleId, artisticDirection);
+
+    onProgress?.({
+      step: 0,
+      label: STEP_LABELS[0],
+      batchIndex,
+      batchTotal,
+      photosProcessed: i,
+      photoTotal: photos.length,
+    });
+
+    const analyzed = await uploadBatch(batch, styleId, artisticDirection, gradeIntensity);
     results.push(...analyzed);
-    if (i + BATCH_SIZE < photos.length) onStep?.(0);
   }
 
-  onStep?.(1);
-  return results.filter((p) => !p.scores.reject);
+  const selection = selectPhotosForFeed(results);
+
+  onProgress?.({
+    step: 1,
+    label:
+      selection.excluded > 0
+        ? `${STEP_LABELS[1]} · ${selection.kept}/${selection.imported} retenues`
+        : `${STEP_LABELS[1]} · ${selection.kept} photos`,
+    photosProcessed: selection.kept,
+    photoTotal: selection.imported,
+  });
+
+  return selection.photos;
 }
+
+type GenerateFeedApiVariant = {
+  id: string;
+  photo_ids: string[];
+  slots?: { photo_ids: string[]; kind: string; reason: string }[];
+};
 
 export async function generateFeedVariants(
   photos: FeedPhoto[],
   styleId: string,
   artisticDirection: string,
-  onStep?: (step: number) => void,
+  onProgress?: PipelineProgressCallback,
 ): Promise<FeedVariant[]> {
-  onStep?.(2);
+  onProgress?.({ step: 2, label: STEP_LABELS[2], photoTotal: photos.length });
 
   const res = await fetchWithTimeout(
     `${API_BASE}/api/generate-feed`,
@@ -166,7 +324,14 @@ export async function generateFeedVariants(
       body: JSON.stringify({
         style_id: styleId,
         artistic_direction: artisticDirection,
-        photos: photos.map((p) => ({ id: p.id, scores: p.scores })),
+        photos: photos.map((p, index) => ({
+          id: p.id,
+          scores: p.scores,
+          taken_at: p.takenAt ?? null,
+          latitude: p.latitude ?? null,
+          longitude: p.longitude ?? null,
+          import_index: p.importIndex ?? index,
+        })),
       }),
     },
     'generate-feed',
@@ -176,22 +341,134 @@ export async function generateFeedVariants(
     throw new Error(await readApiError(res, `Génération échouée (${res.status})`));
   }
 
-  onStep?.(3);
-  const data = (await res.json()) as GenerateFeedResponse;
-  return data.variants.map((v) => ({ id: v.id, photoIds: v.photo_ids }));
+  onProgress?.({ step: 3, label: STEP_LABELS[3] });
+  const data = (await res.json()) as { variants: GenerateFeedApiVariant[] };
+  return data.variants.map((v) => ({
+    id: v.id,
+    photoIds: dedupeIds(v.photo_ids),
+    slots: (v.slots ?? []).map(
+      (slot): FeedSlot => ({
+        photoIds: dedupeIds(slot.photo_ids),
+        kind: slot.kind === 'carousel' || slot.photo_ids.length > 1 ? 'carousel' : 'single',
+        reason: slot.reason,
+      }),
+    ),
+  }));
+}
+
+export type CaptionRequest = {
+  uri: string;
+  styleId: string;
+  styleName: string;
+  artisticDirection?: string;
+  category: string;
+  scoreReason: string;
+  tone?: CaptionTone;
+  slotIndex?: number;
+  slotKind?: 'single' | 'carousel';
+  /** Régénération : tente OpenAI si quota (sinon banque locale premium). */
+  forceAi?: boolean;
+};
+
+export async function fetchPhotoCaptions(params: CaptionRequest): Promise<string[]> {
+  const thumb = await ImageManipulator.manipulateAsync(
+    params.uri,
+    [{ resize: { width: 512 } }],
+    { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG },
+  );
+
+  const form = new FormData();
+  form.append('photo', {
+    uri: thumb.uri,
+    name: 'caption.jpg',
+    type: 'image/jpeg',
+  } as unknown as Blob);
+  form.append('style_id', params.styleId);
+  form.append('style_name', params.styleName);
+  form.append('artistic_direction', params.artisticDirection ?? '');
+  form.append('category', params.category);
+  form.append('score_reason', params.scoreReason);
+  form.append('tone', params.tone ?? 'mood');
+  if (params.slotIndex !== undefined) {
+    form.append('slot_index', String(params.slotIndex));
+  }
+  if (params.slotKind) {
+    form.append('slot_kind', params.slotKind);
+  }
+  if (params.forceAi) {
+    form.append('force_ai', 'true');
+  }
+
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/captions`,
+    { method: 'POST', body: form },
+    'captions',
+  );
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, `Légendes indisponibles (${res.status})`));
+  }
+
+  const data = (await res.json()) as { captions: string[] };
+  return data.captions?.length ? data.captions : [];
+}
+
+export type HashtagRequest = {
+  styleId: string;
+  category: string;
+  artisticDirection?: string;
+  mode: HashtagMode;
+  locationHint?: string;
+};
+
+export async function fetchPhotoHashtags(params: HashtagRequest): Promise<string[]> {
+  if (params.mode === 'none') return [];
+
+  const authHeaders = await getApiAuthHeaders();
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/hashtags`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+      },
+      body: JSON.stringify({
+        style_id: params.styleId,
+        category: params.category,
+        artistic_direction: params.artisticDirection ?? '',
+        mode: params.mode,
+        location_hint: params.locationHint ?? '',
+      }),
+    },
+    'hashtags',
+  );
+
+  if (!res.ok) {
+    throw new Error(await readApiError(res, `Hashtags indisponibles (${res.status})`));
+  }
+
+  const data = (await res.json()) as { hashtags: string[] };
+  return data.hashtags?.length ? data.hashtags : [];
 }
 
 export async function runFullPipeline(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
-  onStep?: (step: number) => void,
+  gradeIntensity: number,
+  onProgress?: PipelineProgressCallback,
 ): Promise<{ analyzed: FeedPhoto[]; variants: FeedVariant[] }> {
-  await checkApiHealth();
-  const analyzed = await analyzePhotos(photos, styleId, artisticDirection, onStep);
-  if (analyzed.length === 0) {
-    throw new Error('Aucune photo retenue après analyse. Essaie avec d’autres images.');
+  const health = await checkApiHealth();
+  if (!health.openaiOk && __DEV__) {
+    console.warn('[FeedAI] OpenAI non disponible:', health.openaiReason);
   }
-  const variants = await generateFeedVariants(analyzed, styleId, artisticDirection, onStep);
+  const analyzed = await analyzePhotos(photos, styleId, artisticDirection, gradeIntensity, onProgress);
+
+  if (analyzed.length === 0) {
+    throw new Error('Aucune photo exploitable. Essaie avec d’autres images.');
+  }
+
+  const variants = await generateFeedVariants(analyzed, styleId, artisticDirection, onProgress);
   return { analyzed, variants };
 }

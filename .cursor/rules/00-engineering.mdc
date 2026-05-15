@@ -9,7 +9,7 @@ alwaysApply: true
 
 **Avant d'écrire ou modifier du code**, exécute ce protocole (même si l'utilisateur ne cite aucun agent) :
 
-1. **Classifier** la tâche : UI | API/DB | Perf | Security | Ecommerce | DevOps | Architecture (plusieurs possibles).
+1. **Classifier** la tâche : Product | UI | API/DB | Perf | Security | Ecommerce | DevOps | Architecture (plusieurs possibles).
 2. **Activer** les agents correspondants (voir routage ci-dessous et `01-agents.mdc`).
 3. **Décider** en appliquant leurs critères : structure, nommage, edge cases, tests, docs minimales.
 4. **Coder** en respectant stack + règles éthiques FeedAI.
@@ -21,6 +21,8 @@ L'activation manuelle (`@security`, etc.) **renforce ou remplace** le rôle prin
 
 | Contexte détecté | Agent(s) | Principes de décision |
 |------------------|----------|------------------------|
+| Parcours user, onboarding, copy, priorisation, « quoi construire », gap spec | `@pm` | Lire `CURSOR_PROMPT_FEEDAI.md` + `.cursor/product/DISCOVERY.md` ; lancer `python scripts/product-discovery.py --write` si écrans/API changent |
+| Nouvelle feature ou flow multi-écrans (avant code) | `@pm` puis `@architect` | Job story + critères d’acceptation ; puis découpage technique |
 | Écrans, composants, theme, animations | `@ui` | `theme.ts`, mobile-first, états loading/erreur, haptics sur actions clés |
 | `backend/`, auth, upload, Supabase, `.env.example` | `@security` + `@perf` | Validation inputs, rate limits, pas de secrets client, batch uploads |
 | Import, analyse IA, images, export, grilles feed | `@perf` + `@security` | Batch 5, thumbnails UI / HD export, timeouts, retry, coût OpenAI |
@@ -28,7 +30,9 @@ L'activation manuelle (`@security`, etc.) **renforce ou remplace** le rôle prin
 | Limites, premium, paywall, usage | `@ecommerce` + `@security` | Backend = source de vérité, quotas côté API |
 | Nouveau module, >3 fichiers, nouvelle dépendance | `@architect` | Cohérence dossiers, pas de sur-engineering, une feature à la fois |
 
-**Combinaison** : si une feature touche UI + API (ex. import), appliquer `@ui` + `@security` + `@perf` simultanément ; en cas de conflit, priorité : **Security > Architecte > Perf > UI > Ecommerce > DevOps**.
+**Combinaison** : si une feature touche UI + API (ex. import), appliquer `@pm` + `@ui` + `@security` + `@perf` ; en cas de conflit, priorité : **Security > PM (scope/éthique/parcours) > Architecte > Perf > UI > Ecommerce > DevOps**.
+
+**Discovery auto** : sur toute tâche Product ou nouvelle feature, l’agent @pm rafraîchit la section AUTO de `.cursor/product/DISCOVERY.md` via `python scripts/product-discovery.py --write` et signale les écarts (routes dupliquées, copy/UI, spec vs code).
 
 ## Stack & conventions
 

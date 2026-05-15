@@ -1,38 +1,120 @@
 import { MotiView } from 'moti';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { theme } from '@/constants/theme';
-import { getPipelineSteps } from '@/lib/api';
+import {
+  estimatePipelineSeconds,
+  getPipelineSteps,
+  type PipelineProgressUpdate,
+} from '@/lib/api';
 
 type Props = {
-  activeStep: number;
+  progress: PipelineProgressUpdate;
+  photoCount: number;
+  startedAt: number;
   error?: string | null;
   apiBase?: string;
   running?: boolean;
   onRetry?: () => void;
+  /** Titre affiché (ex. ré-application de style). */
+  title?: string;
 };
 
-export function AnalysisProgress({ activeStep, error, apiBase, running, onRetry }: Props) {
+function formatRemaining(seconds: number): string {
+  if (seconds >= 120) {
+    const min = Math.ceil(seconds / 60);
+    return `~${min} min restantes`;
+  }
+  if (seconds >= 60) {
+    return '~1 min restante';
+  }
+  return `~${Math.max(5, Math.ceil(seconds))} s restantes`;
+}
+
+function buildStatusLine(progress: PipelineProgressUpdate, photoCount: number): string | null {
+  if (progress.step === 0 && progress.batchTotal && progress.batchTotal > 0) {
+    const lot = progress.batchIndex ?? 1;
+    const processed = progress.photosProcessed ?? 0;
+    return `Lot ${lot}/${progress.batchTotal} · ${processed}/${photoCount} photos analysées`;
+  }
+  if (progress.step === 4 && progress.photoTotal) {
+    const current = progress.photosProcessed ?? 0;
+    return `Enregistrement ${current}/${progress.photoTotal}`;
+  }
+  return null;
+}
+
+function computeProgressFraction(progress: PipelineProgressUpdate, stepCount: number): number {
+  const analyzeWeight = 0.72;
+  if (progress.step === 0 && progress.batchTotal && progress.batchTotal > 0) {
+    const batchDone = (progress.batchIndex ?? 1) - 1;
+    const inBatch =
+      progress.photoTotal && progress.photoTotal > 0
+        ? (progress.photosProcessed ?? 0) / progress.photoTotal / progress.batchTotal
+        : 0;
+    return Math.min(0.95, (batchDone / progress.batchTotal + inBatch) * analyzeWeight);
+  }
+  const base = (progress.step + 1) / stepCount;
+  if (progress.step === 4 && progress.photoTotal) {
+    const savePart = ((progress.photosProcessed ?? 0) / progress.photoTotal) * (1 / stepCount);
+    return Math.min(0.99, (progress.step / stepCount) + savePart);
+  }
+  return base;
+}
+
+export function AnalysisProgress({
+  progress,
+  photoCount,
+  startedAt,
+  error,
+  apiBase,
+  running,
+  onRetry,
+  title = 'Création de ton feed',
+}: Props) {
   const steps = getPipelineSteps();
-  const progress = (activeStep + 1) / steps.length;
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!running || error) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running, error]);
+
+  const progressFraction = computeProgressFraction(progress, steps.length);
+  const totalEstimate = estimatePipelineSeconds(photoCount);
+  const elapsedSec = (now - startedAt) / 1000;
+  const remainingSec = Math.max(0, totalEstimate - elapsedSec);
+
+  const etaText = useMemo(() => {
+    if (!running || error) {
+      return error ? 'Échec de la connexion au serveur' : 'Terminé';
+    }
+    if (progress.step === 0 && photoCount > 0) {
+      return formatRemaining(remainingSec);
+    }
+    if (remainingSec > 0) {
+      return formatRemaining(remainingSec);
+    }
+    return 'Encore un instant…';
+  }, [running, error, progress.step, photoCount, remainingSec]);
+
+  const statusLine = buildStatusLine(progress, photoCount);
+  const activeStep = progress.step;
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>Création de ton feed</Text>
-      <Text style={styles.eta}>
-        {running && !error
-          ? `Environ ${Math.max(1, steps.length - activeStep) * 8}s restantes`
-          : error
-            ? 'Échec de la connexion au serveur'
-            : 'Terminé'}
-      </Text>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.eta}>{etaText}</Text>
+      {statusLine ? <Text style={styles.status}>{statusLine}</Text> : null}
 
       {running && !error ? (
         <ActivityIndicator color={theme.accent.primary} style={styles.spinner} />
       ) : null}
 
-      <ProgressBar progress={progress} />
+      <ProgressBar progress={progressFraction} />
 
       <View style={styles.steps}>
         {steps.map((step, i) => {
@@ -47,16 +129,22 @@ export function AnalysisProgress({ activeStep, error, apiBase, running, onRetry 
                 <Text style={[styles.bullet, active && styles.bulletActive, done && styles.bulletDone]}>
                   {done ? '✓' : active ? '◎' : '○'}
                 </Text>
-                <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{step.label}</Text>
+                <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>
+                  {active && progress.label ? progress.label : step.label}
+                </Text>
               </View>
             </MotiView>
           );
         })}
       </View>
 
-      {__DEV__ && apiBase ? (
-        <Text style={styles.debug}>API : {apiBase}</Text>
+      {running && !error && photoCount > 0 ? (
+        <Text style={styles.hint}>
+          L’analyse peut prendre plusieurs minutes selon le nombre de photos et la connexion.
+        </Text>
       ) : null}
+
+      {__DEV__ && apiBase ? <Text style={styles.debug}>API : {apiBase}</Text> : null}
 
       {error ? (
         <>
@@ -86,10 +174,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   eta: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 15,
+    color: theme.accent.secondary,
+    textAlign: 'center',
+  },
+  status: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     color: theme.text.secondary,
     textAlign: 'center',
+    marginTop: -8,
+  },
+  hint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: theme.text.muted,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   spinner: {
     marginTop: -8,
@@ -120,6 +222,7 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     color: theme.text.secondary,
+    flex: 1,
   },
   stepLabelActive: {
     fontFamily: 'DMSans_600SemiBold',

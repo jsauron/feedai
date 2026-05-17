@@ -83,8 +83,8 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
         </Pressable>
       ))}
       <Text style={styles.footnote}>
-        Active les providers dans Supabase → Authentication → Providers, avec
-        feedai://auth/callback.
+        Connexion sécurisée. En continuant, tu acceptes les Conditions d’utilisation et la Politique
+        de confidentialité.
       </Text>
     </View>
   );

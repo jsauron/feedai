@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { BrandedLoader } from '@/components/brand/BrandedLoader';
+import { LaunchLanding } from '@/components/brand/LaunchLanding';
 import { getOnboardingComplete } from '@/lib/onboarding';
 import { useUserStore } from '@/stores/userStore';
 
@@ -10,6 +10,7 @@ export default function Index() {
   const authLoading = useUserStore((s) => s.isLoading);
   const [ready, setReady] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,9 +26,12 @@ export default function Index() {
     };
   }, []);
 
-  if (!ready || authLoading) {
-    return <BrandedLoader message="Ouverture de FeedAI…" subMessage="Un instant" />;
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), 1700);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!introDone || !ready || authLoading) return <LaunchLanding />;
 
   if (!onboardingDone) {
     return <Redirect href="/(auth)/welcome" />;

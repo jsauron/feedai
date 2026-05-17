@@ -287,7 +287,11 @@ export default function ProfileScreen() {
               accessibilityRole="button"
               accessibilityLabel="Afficher ou masquer paramètres et conformité">
               <Text style={styles.cardTitle}>Paramètres & conformité</Text>
-              <Text style={styles.complianceChevron}>{complianceOpen ? '▴' : '▾'}</Text>
+              <View style={styles.complianceChevronWrap}>
+                <Text style={[styles.complianceChevron, complianceOpen && styles.complianceChevronOpen]}>
+                  ▾
+                </Text>
+              </View>
             </Pressable>
 
             {complianceOpen ? (
@@ -593,10 +597,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  complianceChevronWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.elevated,
+  },
   complianceChevron: {
     fontFamily: 'DMSans_600SemiBold',
-    fontSize: 16,
+    fontSize: 13,
+    lineHeight: 13,
     color: theme.text.muted,
+    transform: [{ rotate: '0deg' }],
+  },
+  complianceChevronOpen: {
+    transform: [{ rotate: '180deg' }],
   },
   legalLinkRow: {
     flexDirection: 'row',

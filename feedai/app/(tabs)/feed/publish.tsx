@@ -37,6 +37,7 @@ import {
   buildAutopilotFingerprint,
   needsAutopilotRefresh,
 } from '@/lib/publish-autopilot';
+import { getFeatureFlags } from '@/lib/feature-flags';
 import { syncPublishPlanHeroes } from '@/lib/publish-plan-cleanup';
 import {
   formatScheduleFr,
@@ -105,6 +106,8 @@ export default function PublishGuideScreen() {
   const [showPicker, setShowPicker] = useState(false);
   const [androidPickerMode, setAndroidPickerMode] = useState<'date' | 'time'>('date');
   const [busy, setBusy] = useState(false);
+  const [notificationsFeatureEnabled, setNotificationsFeatureEnabled] = useState(true);
+  const [publishingFeatureEnabled, setPublishingFeatureEnabled] = useState(true);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autopilotRunningRef = useRef(false);
@@ -178,6 +181,18 @@ export default function PublishGuideScreen() {
   useEffect(() => {
     void refreshNotificationPermission();
   }, [refreshNotificationPermission]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getFeatureFlags().then((flags) => {
+      if (cancelled) return;
+      setNotificationsFeatureEnabled(flags.notificationsEnabled);
+      setPublishingFeatureEnabled(flags.publishingEnabled);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const requestNotifications = useCallback(async () => {
     const before = await getNotificationPermissionState();
@@ -437,6 +452,10 @@ export default function PublishGuideScreen() {
 
   const onToggleReminders = async (enabled: boolean) => {
     if (!feed) return;
+    if (!notificationsFeatureEnabled) {
+      Alert.alert('Rappels indisponibles', 'Les notifications sont temporairement désactivées.');
+      return;
+    }
     void Haptics.selectionAsync();
 
     if (enabled) {
@@ -567,7 +586,7 @@ export default function PublishGuideScreen() {
             <Switch
               value={remindersEnabled}
               onValueChange={(value) => void runAction(() => onToggleReminders(value))}
-              disabled={busy}
+              disabled={busy || !notificationsFeatureEnabled}
               trackColor={{ false: theme.border, true: theme.accent.muted }}
               thumbColor={remindersEnabled ? theme.accent.primary : theme.text.muted}
             />
@@ -613,6 +632,14 @@ export default function PublishGuideScreen() {
                 : 'Ouvrir les Réglages système'}
             </Text>
           </Pressable>
+        ) : null}
+        {!notificationsFeatureEnabled ? (
+          <View style={styles.warnCard}>
+            <Text style={styles.warnTitle}>Notifications désactivées</Text>
+            <Text style={styles.warnBody}>
+              Les rappels de publication sont coupés via configuration distante.
+            </Text>
+          </View>
         ) : null}
 
         <View style={styles.autoCard}>
@@ -699,7 +726,7 @@ export default function PublishGuideScreen() {
                 ? `Ouvrir le carrousel ${nextPub.slotIndex + 1} dans Instagram (${nextPub.photoCount} photos)`
                 : `Ouvrir la publication ${nextPub.slotIndex + 1} dans Instagram`
             }
-            disabled={busy}
+            disabled={busy || !publishingFeatureEnabled}
             onPress={() => void runAction(() => onSharePublication(nextPub))}
           />
         ) : (
@@ -782,8 +809,8 @@ export default function PublishGuideScreen() {
 
                 <View style={styles.rowActions}>
                   <Pressable
+                    disabled={busy || !publishingFeatureEnabled}
                     style={styles.rowActionButton}
-                    disabled={busy}
                     onPress={() => void runAction(() => onSharePublication(row))}>
                     <Text style={styles.link}>Instagram</Text>
                   </Pressable>

@@ -3,8 +3,11 @@ import { useEffect, useState } from 'react';
 
 import { BrandedLoader } from '@/components/brand/BrandedLoader';
 import { getOnboardingComplete } from '@/lib/onboarding';
+import { useUserStore } from '@/stores/userStore';
 
 export default function Index() {
+  const session = useUserStore((s) => s.session);
+  const authLoading = useUserStore((s) => s.isLoading);
   const [ready, setReady] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState(false);
 
@@ -22,13 +25,17 @@ export default function Index() {
     };
   }, []);
 
-  if (!ready) {
+  if (!ready || authLoading) {
     return <BrandedLoader message="Ouverture de FeedAI…" subMessage="Un instant" />;
   }
 
-  if (onboardingDone) {
+  if (!onboardingDone) {
+    return <Redirect href="/(auth)/welcome" />;
+  }
+
+  if (session) {
     return <Redirect href="/(tabs)" />;
   }
 
-  return <Redirect href="/(auth)/welcome" />;
+  return <Redirect href="/(auth)/login" />;
 }

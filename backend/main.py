@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from routers import analyze, captions, feed, hashtags
+from routers import account, analyze, captions, config, feed, hashtags
 from services.openai_health import check_openai_connection
 
 logging.basicConfig(level=logging.INFO)
@@ -37,6 +37,8 @@ app.include_router(analyze.router)
 app.include_router(captions.router)
 app.include_router(hashtags.router)
 app.include_router(feed.router)
+app.include_router(account.router)
+app.include_router(config.router)
 
 
 @app.exception_handler(Exception)
@@ -61,6 +63,8 @@ def root():
             "POST /api/captions",
             "POST /api/hashtags",
             "POST /api/generate-feed",
+            "POST /api/account/delete",
+            "GET /api/feature-flags",
             "GET /health/ai",
         ],
     }

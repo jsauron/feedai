@@ -15,7 +15,8 @@ import {
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 type Props = {
-  onSuccess?: () => void;
+  onSuccess?: (provider: OAuthProvider) => void;
+  disabled?: boolean;
 };
 
 const PROVIDERS: {
@@ -25,19 +26,18 @@ const PROVIDERS: {
 }[] = [
   { id: 'google', icon: 'google', label: 'Continuer avec Google' },
   { id: 'apple', icon: 'apple', label: 'Continuer avec Apple' },
-  { id: 'facebook', icon: 'facebook', label: 'Continuer avec Meta' },
 ];
 
-export function SocialAuthButtons({ onSuccess }: Props) {
+export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
   const [loading, setLoading] = useState<OAuthProvider | null>(null);
 
   if (!isSupabaseConfigured) {
     return (
       <View style={styles.hintBox}>
-        <Text style={styles.hintTitle}>Compte cloud (optionnel)</Text>
+        <Text style={styles.hintTitle}>Configuration requise</Text>
         <Text style={styles.hintBody}>
-          Configure Supabase dans feedai/.env pour activer Google, Apple et Meta. Tes feeds restent
-          enregistrés sur l’appareil même sans compte.
+          Supabase n&apos;est pas configuré. La connexion cloud est obligatoire pour utiliser FeedAI en
+          production.
         </Text>
       </View>
     );
@@ -51,7 +51,7 @@ export function SocialAuthButtons({ onSuccess }: Props) {
       } else {
         await signInWithOAuth(provider);
       }
-      onSuccess?.();
+      onSuccess?.(provider);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Connexion impossible';
       if (!msg.includes('annulée')) {
@@ -71,8 +71,8 @@ export function SocialAuthButtons({ onSuccess }: Props) {
       {PROVIDERS.map((p) => (
         <Pressable
           key={p.id}
-          style={[styles.btn, loading === p.id && styles.btnDisabled]}
-          disabled={loading !== null}
+          style={[styles.btn, (loading === p.id || disabled) && styles.btnDisabled]}
+          disabled={loading !== null || disabled}
           onPress={() => void onPress(p.id)}>
           {loading === p.id ? (
             <ActivityIndicator color={theme.text.primary} size="small" />
@@ -83,8 +83,8 @@ export function SocialAuthButtons({ onSuccess }: Props) {
         </Pressable>
       ))}
       <Text style={styles.footnote}>
-        Active Google / Apple / Facebook dans le tableau de bord Supabase → Authentication →
-        Providers, avec l’URL de redirection feedai://auth/callback
+        Active les providers dans Supabase → Authentication → Providers, avec
+        feedai://auth/callback.
       </Text>
     </View>
   );

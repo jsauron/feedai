@@ -16,6 +16,8 @@ import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
+import { upsertProfileCompliance } from '@/lib/user-compliance';
+import { useRouter } from 'expo-router';
 
 type Props = {
   mode: 'login' | 'register';
@@ -24,14 +26,32 @@ type Props = {
 };
 
 export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
 
   const title = mode === 'login' ? 'Connexion' : 'Créer un compte';
   const submitLabel = mode === 'login' ? 'Se connecter' : "S'inscrire";
   const switchLabel =
     mode === 'login' ? 'Pas encore de compte ? S’inscrire' : 'Déjà un compte ? Connexion';
+
+  const requiresLegalConsent = mode === 'register';
+  const legalReady = !requiresLegalConsent || (termsAccepted && privacyAccepted);
+
+  const ensureLegalReady = () => {
+    if (!legalReady) {
+      Alert.alert(
+        'Consentement requis',
+        'Pour créer ton compte, accepte les Conditions d’utilisation et la Politique de confidentialité.',
+      );
+      return false;
+    }
+    return true;
+  };
 
   const submit = async () => {
     if (!email.trim() || password.length < 6) {
@@ -41,22 +61,35 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
 
     const supabase = getSupabase();
     if (!supabase) {
-      Alert.alert(
-        'Mode développement',
-        'Supabase non configuré (.env). Entrée sans compte pour continuer.',
-        [{ text: 'Continuer', onPress: onSuccess }],
-      );
+      Alert.alert('Configuration requise', 'Supabase doit être configuré pour se connecter.');
       return;
     }
 
+    if (requiresLegalConsent && !ensureLegalReady()) return;
+
     setLoading(true);
     try {
-      const { error } =
+      const { data, error } =
         mode === 'login'
           ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
           : await supabase.auth.signUp({ email: email.trim(), password });
 
       if (error) throw error;
+
+      if (mode === 'register' && data.user) {
+        try {
+          await upsertProfileCompliance({
+            user: data.user,
+            provider: 'email',
+            marketingConsent,
+            termsAcceptedAt: new Date().toISOString(),
+            privacyAcceptedAt: new Date().toISOString(),
+            onboardingCompleted: true,
+          });
+        } catch {
+          /* le profil peut être synchronisé plus tard si la session n'est pas encore active */
+        }
+      }
 
       if (mode === 'register') {
         Alert.alert('Compte créé', 'Vérifie ta boîte mail si la confirmation est activée.', [
@@ -89,7 +122,29 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
         <View style={styles.form}>
           {isSupabaseConfigured ? (
             <View style={styles.socialSection}>
-              <SocialAuthButtons onSuccess={onSuccess} />
+              <SocialAuthButtons
+                disabled={requiresLegalConsent && !legalReady}
+                onSuccess={(provider) => {
+                  if (requiresLegalConsent && !ensureLegalReady()) return;
+                  const user = getSupabase()?.auth.getUser();
+                  void user?.then(async ({ data: auth }) => {
+                    if (!auth.user) return;
+                    try {
+                      await upsertProfileCompliance({
+                        user: auth.user,
+                        provider,
+                        marketingConsent,
+                        termsAcceptedAt: requiresLegalConsent ? new Date().toISOString() : null,
+                        privacyAcceptedAt: requiresLegalConsent ? new Date().toISOString() : null,
+                        onboardingCompleted: true,
+                      });
+                    } catch {
+                      /* best effort */
+                    }
+                  });
+                  onSuccess();
+                }}
+              />
               <Text style={styles.divider}>ou</Text>
             </View>
           ) : null}
@@ -115,14 +170,48 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           />
         </View>
 
+        {requiresLegalConsent ? (
+          <View style={styles.legalBox}>
+            <ConsentRow
+              checked={termsAccepted}
+              onPress={() => setTermsAccepted((v) => !v)}
+              label="J’accepte les Conditions d’utilisation (obligatoire)."
+            />
+            <ConsentRow
+              checked={privacyAccepted}
+              onPress={() => setPrivacyAccepted((v) => !v)}
+              label="J’accepte la Politique de confidentialité (obligatoire)."
+            />
+            <ConsentRow
+              checked={marketingConsent}
+              onPress={() => setMarketingConsent((v) => !v)}
+              label="J’accepte de recevoir les emails FeedAI (optionnel)."
+            />
+            <View style={styles.legalLinks}>
+              <Pressable onPress={() => router.push('/terms' as never)}>
+                <Text style={styles.legalLink}>Lire les Conditions</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/privacy' as never)}>
+                <Text style={styles.legalLink}>Lire la Privacy Policy</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.legalLinks}>
+            <Pressable onPress={() => router.push('/terms' as never)}>
+              <Text style={styles.legalLink}>Conditions</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/privacy' as never)}>
+              <Text style={styles.legalLink}>Privacy Policy</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={styles.actions}>
           {loading ? (
             <ActivityIndicator color={theme.accent.primary} />
           ) : (
             <Button title={submitLabel} onPress={() => void submit()} />
-          )}
-          {!isSupabaseConfigured && (
-            <Button title="Continuer sans compte (dev)" variant="ghost" onPress={onSuccess} />
           )}
           <Pressable onPress={onSwitch}>
             <Text style={styles.link}>{switchLabel}</Text>
@@ -158,6 +247,57 @@ const styles = StyleSheet.create({
   form: {
     marginTop: 32,
     gap: 8,
+  },
+  legalBox: {
+    marginTop: 14,
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.card,
+  },
+  consentRow: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-start',
+  },
+  consentCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: theme.accent.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  consentCheckboxActive: {
+    backgroundColor: theme.accent.primary,
+  },
+  consentTick: {
+    color: theme.bg.primary,
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 12,
+    lineHeight: 14,
+  },
+  consentLabel: {
+    flex: 1,
+    color: theme.text.secondary,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  legalLinks: {
+    marginTop: 8,
+    flexDirection: 'row',
+    gap: 14,
+    flexWrap: 'wrap',
+  },
+  legalLink: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.accent.primary,
   },
   socialSection: {
     gap: 10,
@@ -198,3 +338,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
 });
+
+function ConsentRow({
+  checked,
+  onPress,
+  label,
+}: {
+  checked: boolean;
+  onPress: () => void;
+  label: string;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.consentRow}>
+      <View style={[styles.consentCheckbox, checked && styles.consentCheckboxActive]}>
+        {checked ? <Text style={styles.consentTick}>✓</Text> : null}
+      </View>
+      <Text style={styles.consentLabel}>{label}</Text>
+    </Pressable>
+  );
+}

@@ -7,6 +7,7 @@ import { AnalysisProgress } from '@/components/import/AnalysisProgress';
 import { theme } from '@/constants/theme';
 import { useTabBarHidden } from '@/hooks/useTabBarHidden';
 import { API_BASE, runAddPhotosPipeline, runFullPipeline, type PipelineProgressUpdate } from '@/lib/api';
+import { getFeatureFlags } from '@/lib/feature-flags';
 import { mergePreservedPhotoFlags } from '@/lib/merge-feed-flags';
 import { makePhotoId } from '@/lib/images';
 import { persistFeedPhotos } from '@/lib/photo-storage';
@@ -135,6 +136,13 @@ export default function AnalyzeScreen() {
     }
     if (photos.length === 0) {
       setError(isAddMode ? 'Aucune nouvelle photo sélectionnée.' : 'Aucune photo à analyser.');
+      setRunning(false);
+      pipelineInFlight.current = false;
+      return;
+    }
+    const flags = await getFeatureFlags();
+    if (!flags.aiEnabled) {
+      setError('Analyse IA temporairement désactivée. Réessaie plus tard.');
       setRunning(false);
       pipelineInFlight.current = false;
       return;

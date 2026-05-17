@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
@@ -9,9 +9,11 @@ import { RenameFeedModal } from '@/components/feed/RenameFeedModal';
 import { Button } from '@/components/ui/Button';
 import { getStyleById } from '@/constants/styles';
 import { theme } from '@/constants/theme';
+import { deleteMyAccount } from '@/lib/account-api';
 import { signOut } from '@/lib/auth-oauth';
 import { getFeedDisplayName } from '@/lib/feed-display-name';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { clearLocalUserData } from '@/lib/local-user-data';
+import { cancelAllScheduledLocalNotifications } from '@/lib/notifications';
 import { clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
 import {
   clearProfileAvatarOverride,
@@ -19,6 +21,7 @@ import {
   pickAndPersistProfileAvatar,
 } from '@/lib/profile-avatar';
 import { getConnectedUserProfile } from '@/lib/user-profile';
+import { fetchMyProfileCompliance, setMarketingConsent } from '@/lib/user-compliance';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePublishStore } from '@/stores/publishStore';
 import { useUserStore } from '@/stores/userStore';
@@ -35,6 +38,9 @@ export default function ProfileScreen() {
   const [avatarOverrideUri, setAvatarOverrideUri] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [marketingConsent, setMarketingConsentState] = useState(false);
+  const [savingMarketing, setSavingMarketing] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const accountUser = user ?? session?.user ?? null;
   const account = getConnectedUserProfile(accountUser, avatarOverrideUri);
@@ -56,6 +62,23 @@ export default function ProfileScreen() {
       cancelled = true;
     };
   }, [accountUser?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!session) return;
+    void fetchMyProfileCompliance()
+      .then((profile) => {
+        if (!cancelled && profile) {
+          setMarketingConsentState(Boolean(profile.marketing_consent));
+        }
+      })
+      .catch(() => {
+        /* profile peut être absent en local/dev */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   const confirmDeleteFeed = (feedId: string, label: string) => {
     Alert.alert(
@@ -83,12 +106,70 @@ export default function ProfileScreen() {
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      await cancelAllScheduledLocalNotifications();
       await signOut();
+      clearLocalUserData();
       clearUser();
     } catch (e) {
       Alert.alert('Erreur', e instanceof Error ? e.message : 'Déconnexion impossible.');
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const onToggleMarketingConsent = async (enabled: boolean) => {
+    setSavingMarketing(true);
+    try {
+      await setMarketingConsent(enabled);
+      setMarketingConsentState(enabled);
+    } catch (e) {
+      Alert.alert('Consentement marketing', e instanceof Error ? e.message : 'Mise à jour impossible.');
+    } finally {
+      setSavingMarketing(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(
+      'Supprimer mon compte ?',
+      'Cette action est définitive: suppression des données FeedAI, projets, analyses et sessions.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Continuer',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Confirmation finale',
+              'Confirmer la suppression définitive du compte ?',
+              [
+                { text: 'Annuler', style: 'cancel' },
+                {
+                  text: 'Supprimer définitivement',
+                  style: 'destructive',
+                  onPress: () => void handleDeleteAccount(),
+                },
+              ],
+            );
+          },
+        },
+      ],
+    );
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    try {
+      await deleteMyAccount();
+      await cancelAllScheduledLocalNotifications();
+      clearLocalUserData();
+      clearUser();
+      Alert.alert('Compte supprimé', 'Ton compte et tes données associées ont été supprimés.');
+      router.replace('/(auth)/login');
+    } catch (e) {
+      Alert.alert('Suppression impossible', e instanceof Error ? e.message : 'Erreur inconnue.');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -195,13 +276,43 @@ export default function ProfileScreen() {
               />
             </View>
           )}
-
-          {!isSupabaseConfigured ? (
-            <Text style={styles.devNote}>
-              Mode local : les feeds sont stockés sur cet appareil sans compte obligatoire.
-            </Text>
-          ) : null}
         </View>
+
+        {session ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Paramètres & conformité</Text>
+            <View style={styles.settingsRow}>
+              <View style={styles.settingsCopy}>
+                <Text style={styles.settingsTitle}>Emails marketing</Text>
+                <Text style={styles.settingsHint}>
+                  Nouveautés, conseils et offres FeedAI (optionnel, désactivable à tout moment).
+                </Text>
+              </View>
+              <Switch
+                value={marketingConsent}
+                onValueChange={(value) => void onToggleMarketingConsent(value)}
+                disabled={savingMarketing}
+                trackColor={{ false: theme.border, true: theme.accent.muted }}
+                thumbColor={marketingConsent ? theme.accent.primary : theme.text.muted}
+              />
+            </View>
+
+            <Pressable style={styles.settingsAction} onPress={() => router.push('/privacy' as never)}>
+              <Text style={styles.link}>Politique de confidentialité</Text>
+            </Pressable>
+            <Pressable style={styles.settingsAction} onPress={() => router.push('/terms' as never)}>
+              <Text style={styles.link}>Conditions d’utilisation</Text>
+            </Pressable>
+            <Pressable
+              style={styles.settingsAction}
+              onPress={confirmDeleteAccount}
+              disabled={deletingAccount}>
+              <Text style={styles.linkDanger}>
+                {deletingAccount ? 'Suppression en cours…' : 'Supprimer mon compte'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <Text style={styles.section}>Mes feeds ({feeds.length})</Text>
         {feeds.length === 0 ? (
@@ -395,12 +506,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: theme.text.secondary,
   },
-  devNote: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: theme.text.muted,
-  },
   section: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 14,
@@ -441,6 +546,30 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     paddingRight: 6,
+  },
+  settingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  settingsCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  settingsTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: theme.text.primary,
+  },
+  settingsHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: theme.text.muted,
+  },
+  settingsAction: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   link: {
     fontFamily: 'DMSans_600SemiBold',

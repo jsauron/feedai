@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import 'react-native-gesture-handler';
 import 'react-native-reanimated';
@@ -20,7 +20,9 @@ import '@/lib/notifications';
 
 import { BrandedSplash } from '@/components/brand/BrandedSplash';
 import { theme } from '@/constants/theme';
+import { clearLocalUserData } from '@/lib/local-user-data';
 import { getSupabase } from '@/lib/supabase';
+import { touchLastSeen, upsertProfileCompliance } from '@/lib/user-compliance';
 import { useUserStore } from '@/stores/userStore';
 
 export { ErrorBoundary } from 'expo-router';
@@ -30,6 +32,8 @@ SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
+  const lastUserIdRef = useRef<string | null>(null);
+
   const [loaded, error] = useFonts({
     PlayfairDisplay_700Bold,
     DMSans_400Regular,
@@ -50,11 +54,38 @@ export default function RootLayout() {
     }
 
     void supabase.auth.getSession().then(({ data: { session } }) => {
+      const userId = session?.user?.id ?? null;
+      lastUserIdRef.current = userId;
       useUserStore.getState().setSession(session);
+      if (userId) {
+        void touchLastSeen();
+        if (session?.user) {
+          void upsertProfileCompliance({ user: session.user, onboardingCompleted: true }).catch(() => {
+            /* best effort */
+          });
+        }
+      }
     });
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user?.id ?? null;
+      const previousUserId = lastUserIdRef.current;
+      if (previousUserId && previousUserId !== nextUserId) {
+        clearLocalUserData();
+      }
+      if (previousUserId && !nextUserId) {
+        clearLocalUserData();
+      }
+      lastUserIdRef.current = nextUserId;
       useUserStore.getState().setSession(session);
+      if (nextUserId) {
+        void touchLastSeen();
+        if (session?.user) {
+          void upsertProfileCompliance({ user: session.user, onboardingCompleted: true }).catch(() => {
+            /* best effort */
+          });
+        }
+      }
     });
 
     const appStateSubscription =

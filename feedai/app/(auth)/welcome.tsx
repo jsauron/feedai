@@ -121,6 +121,14 @@ export default function WelcomeScreen() {
           ))}
         </View>
         <Button title={index === SLIDES.length - 1 ? 'Créer mon compte' : 'Suivant'} onPress={goNext} />
+        <View style={styles.legalLinks}>
+          <Pressable onPress={() => router.push('/terms' as never)}>
+            <Text style={styles.legalText}>Conditions</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push('/privacy' as never)}>
+            <Text style={styles.legalText}>Privacy Policy</Text>
+          </Pressable>
+        </View>
         <Pressable onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
           <Text style={styles.loginText}>Déjà un compte ? Connexion</Text>
         </Pressable>
@@ -207,6 +215,17 @@ const styles = StyleSheet.create({
   loginLink: {
     alignItems: 'center',
     paddingVertical: 8,
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 14,
+    flexWrap: 'wrap',
+  },
+  legalText: {
+    color: theme.accent.primary,
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
   },
   loginText: {
     color: theme.text.secondary,

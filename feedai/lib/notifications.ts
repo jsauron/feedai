@@ -196,3 +196,7 @@ export async function cancelPublicationReminders(
   );
   await Promise.all([...ids].map((id) => cancelPostReminder(id)));
 }
+
+export async function cancelAllScheduledLocalNotifications(): Promise<void> {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+}

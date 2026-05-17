@@ -1,10 +1,11 @@
-import type { CaptionTone } from '@/constants/captions';
+import type { CaptionCategory, CaptionTone } from '@/constants/captions';
 import type { HashtagMode } from '@/constants/hashtags';
 import { fetchPhotoCaptions, fetchPhotoHashtags } from '@/lib/api';
+import { ensureCaptionsWithEmoji } from '@/lib/caption-emoji';
 import { getPhotosForSlot } from '@/lib/feed-utils';
 import type { FeedPhoto, FeedSlot } from '@/stores/feedStore';
 
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 2;
 
 export type CaptionBatchTarget = {
   hero: FeedPhoto;
@@ -64,6 +65,7 @@ export async function generateMissingCaptionsForFeed(params: {
   styleName: string;
   artisticDirection?: string;
   tone: CaptionTone;
+  captionCategory: CaptionCategory;
   hashtagMode?: HashtagMode;
   onProgress?: (p: CaptionBatchProgress) => void;
 }): Promise<CaptionBatchResult> {
@@ -85,17 +87,22 @@ export async function generateMissingCaptionsForFeed(params: {
       total,
       currentLabel: target.hero.scores.category,
     });
-    const captions = await fetchPhotoCaptions({
-      uri: target.hero.uri,
-      styleId: params.styleId,
-      styleName: params.styleName,
-      artisticDirection: params.artisticDirection,
-      category: target.hero.scores.category,
-      scoreReason: target.hero.scores.reason,
-      tone: params.tone,
-      slotIndex: target.slotIndex,
-      slotKind: target.slotKind,
-    });
+    const captions = ensureCaptionsWithEmoji(
+      await fetchPhotoCaptions({
+        uri: target.hero.uri,
+        styleId: params.styleId,
+        styleName: params.styleName,
+        artisticDirection: params.artisticDirection,
+        category: target.hero.scores.category,
+        scoreReason: target.hero.scores.reason,
+        tone: params.tone,
+        captionCategory: params.captionCategory,
+        slotIndex: target.slotIndex,
+        slotKind: target.slotKind,
+      }),
+      target.hero.scores.category,
+      params.captionCategory,
+    );
     for (const pid of target.applyToPhotoIds) {
       captionPatches.set(pid, captions);
     }

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { VISUAL_STYLES } from '@/constants/styles';
+import { resolveStyleId } from '@/constants/style-migration';
 
 type StyleState = {
   selectedStyleId: string;
@@ -11,9 +11,9 @@ type StyleState = {
 };
 
 export const useStyleStore = create<StyleState>((set) => ({
-  selectedStyleId: VISUAL_STYLES[0].id,
+  selectedStyleId: 'natural_editorial',
   gradeIntensity: 0.85,
-  setStyleId: (id) => set({ selectedStyleId: id }),
+  setStyleId: (id) => set({ selectedStyleId: resolveStyleId(id) }),
   setGradeIntensity: (gradeIntensity) =>
     set({ gradeIntensity: Math.max(0.35, Math.min(1, gradeIntensity)) }),
 }));

@@ -4,11 +4,14 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
+import { RenameFeedModal } from '@/components/feed/RenameFeedModal';
 import { Button } from '@/components/ui/Button';
 import { getStyleById } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import { signOut } from '@/lib/auth-oauth';
+import { getFeedDisplayName } from '@/lib/feed-display-name';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePublishStore } from '@/stores/publishStore';
 import { useUserStore } from '@/stores/userStore';
@@ -20,8 +23,9 @@ export default function ProfileScreen() {
   const clearUser = useUserStore((s) => s.clear);
   const feeds = useFeedStore((s) => s.feeds);
   const removeFeed = useFeedStore((s) => s.removeFeed);
-  const clearPlanForFeed = usePublishStore((s) => s.clearPlanForFeed);
+  const renameFeed = useFeedStore((s) => s.renameFeed);
   const [signingOut, setSigningOut] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
 
   const email = user?.email ?? session?.user?.email;
 
@@ -35,8 +39,13 @@ export default function ProfileScreen() {
           text: 'Supprimer',
           style: 'destructive',
           onPress: () => {
+            const publishStore = usePublishStore.getState();
+            void clearPublishPlanForFeed(
+              feedId,
+              publishStore.getPlan,
+              publishStore.clearPlanForFeed,
+            );
             removeFeed(feedId);
-            clearPlanForFeed(feedId);
           },
         },
       ],
@@ -107,17 +116,23 @@ export default function ProfileScreen() {
           <View style={styles.list}>
             {feeds.map((feed, index) => {
               const style = getStyleById(feed.styleId);
-              const label = style?.name ?? feed.styleId;
+              const styleLabel = style?.name ?? feed.styleId;
+              const displayName = getFeedDisplayName(feed, feeds.length - index);
               return (
                 <View key={feed.id} style={styles.row}>
                   <Pressable
                     style={styles.rowMain}
-                    onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
+                    onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}
+                    onLongPress={() =>
+                      setRenameTarget({ id: feed.id, name: feed.name ?? '' })
+                    }
+                    delayLongPress={400}
+                    accessibilityHint="Appui long pour renommer">
                     <Text style={styles.rowTitle}>
-                      {style?.emoji} Feed {feeds.length - index}
+                      {style?.emoji} {displayName}
                     </Text>
                     <Text style={styles.rowMeta}>
-                      {label} · {feed.photos.length} photos ·{' '}
+                      {styleLabel} · {feed.photos.length} photos ·{' '}
                       {new Date(feed.createdAt).toLocaleDateString('fr-FR')}
                     </Text>
                   </Pressable>
@@ -125,13 +140,17 @@ export default function ProfileScreen() {
                     <Pressable onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
                       <Text style={styles.link}>Ouvrir</Text>
                     </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        setRenameTarget({ id: feed.id, name: feed.name ?? '' })
+                      }>
+                      <Text style={styles.link}>Renommer</Text>
+                    </Pressable>
                     <Pressable onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
                       <Text style={styles.link}>Style</Text>
                     </Pressable>
                     <Pressable
-                      onPress={() =>
-                        confirmDeleteFeed(feed.id, `Feed ${feeds.length - index}`)
-                      }>
+                      onPress={() => confirmDeleteFeed(feed.id, displayName)}>
                       <Text style={styles.linkDanger}>Supprimer</Text>
                     </Pressable>
                   </View>
@@ -141,6 +160,15 @@ export default function ProfileScreen() {
           </View>
         )}
       </ScrollView>
+
+      <RenameFeedModal
+        visible={renameTarget != null}
+        initialName={renameTarget?.name ?? ''}
+        onSave={(name) => {
+          if (renameTarget) renameFeed(renameTarget.id, name);
+        }}
+        onClose={() => setRenameTarget(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -216,7 +244,8 @@ const styles = StyleSheet.create({
   },
   rowActions: {
     flexDirection: 'row',
-    gap: 16,
+    flexWrap: 'wrap',
+    gap: 12,
   },
   link: {
     fontFamily: 'DMSans_600SemiBold',

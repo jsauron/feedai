@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -80,12 +81,18 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub}>
             {isSupabaseConfigured
-              ? 'Email + mot de passe via Supabase. Apple / Google au Sprint 1.'
+              ? 'Connexion sécurisée via Supabase (Google, Apple, Meta ou email).'
               : 'Ajoute EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans feedai/.env'}
           </Text>
         </View>
 
         <View style={styles.form}>
+          {isSupabaseConfigured ? (
+            <View style={styles.socialSection}>
+              <SocialAuthButtons onSuccess={onSuccess} />
+              <Text style={styles.divider}>ou</Text>
+            </View>
+          ) : null}
           <Text style={styles.label}>Email</Text>
           <TextInput
             autoCapitalize="none"
@@ -151,6 +158,16 @@ const styles = StyleSheet.create({
   form: {
     marginTop: 32,
     gap: 8,
+  },
+  socialSection: {
+    gap: 10,
+    marginBottom: 8,
+  },
+  divider: {
+    textAlign: 'center',
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.muted,
   },
   label: {
     fontFamily: 'DMSans_500Medium',

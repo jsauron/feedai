@@ -4,7 +4,14 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/constants/theme';
-import { getOAuthProviderLabel, signInWithOAuth, type OAuthProvider } from '@/lib/auth-oauth';
+import {
+  getOAuthProviderLabel,
+  getOAuthRedirectSetupHint,
+  getOAuthRedirectUri,
+  signInWithApple,
+  signInWithOAuth,
+  type OAuthProvider,
+} from '@/lib/auth-oauth';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 type Props = {
@@ -39,12 +46,20 @@ export function SocialAuthButtons({ onSuccess }: Props) {
   const onPress = async (provider: OAuthProvider) => {
     setLoading(provider);
     try {
-      await signInWithOAuth(provider);
+      if (provider === 'apple') {
+        await signInWithApple();
+      } else {
+        await signInWithOAuth(provider);
+      }
       onSuccess?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Connexion impossible';
       if (!msg.includes('annulée')) {
-        Alert.alert(getOAuthProviderLabel(provider), msg);
+        const hint =
+          msg.includes('redirect') || msg.includes('URL') || msg.includes('localhost')
+            ? `\n\n${getOAuthRedirectSetupHint(getOAuthRedirectUri())}`
+            : '';
+        Alert.alert(getOAuthProviderLabel(provider), `${msg}${hint}`);
       }
     } finally {
       setLoading(null);

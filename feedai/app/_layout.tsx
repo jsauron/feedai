@@ -6,11 +6,14 @@ import {
 } from '@expo-google-fonts/dm-sans';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { DarkTheme, ThemeProvider } from '@react-navigation/native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo } from 'react';
+import { AppState, Platform } from 'react-native';
+import 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
 import '@/lib/notifications';
@@ -54,7 +57,21 @@ export default function RootLayout() {
       useUserStore.getState().setSession(session);
     });
 
-    return () => subscription.subscription.unsubscribe();
+    const appStateSubscription =
+      Platform.OS === 'web'
+        ? null
+        : AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+              supabase.auth.startAutoRefresh();
+            } else {
+              supabase.auth.stopAutoRefresh();
+            }
+          });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+      appStateSubscription?.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -84,11 +101,13 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={navigationTheme}>
-        {/* Routes auto-découvertes : index, (auth), (tabs), auth — pas de Stack.Screen manuel */}
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg.primary } }} />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={navigationTheme}>
+          {/* Routes auto-découvertes : index, (auth), (tabs), auth — pas de Stack.Screen manuel */}
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg.primary } }} />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

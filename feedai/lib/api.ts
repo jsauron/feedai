@@ -3,17 +3,19 @@ import type { ImportedPhoto } from '@/stores/photoStore';
 
 import * as ImageManipulator from 'expo-image-manipulator';
 
-import type { CaptionTone } from '@/constants/captions';
+import type { CaptionCategory, CaptionTone } from '@/constants/captions';
 import type { HashtagMode } from '@/constants/hashtags';
 import { getApiAuthHeaders } from '@/lib/api-auth';
 import { dedupeIds } from '@/lib/feed-utils';
+import { getActiveFeedPhotos } from '@/lib/feed-excluded';
 import { selectPhotosForFeed } from '@/lib/photo-selection';
 import { saveGradedImageBase64 } from '@/lib/graded-storage';
 import { persistOriginalPhotoUri } from '@/lib/original-storage';
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
 const BATCH_SIZE = 5;
-const REQUEST_TIMEOUT_MS = 120_000;
+const REQUEST_TIMEOUT_MS = 90_000;
+const GENERATE_FEED_TIMEOUT_MS = 180_000;
 const SECONDS_PER_BATCH_ESTIMATE = 15;
 
 type AnalyzePhotoResponse = {
@@ -77,9 +79,23 @@ function networkHint(): string {
   return 'Vérifie que le backend tourne (uvicorn) et que Mac + iPhone sont sur le même Wi‑Fi.';
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, label: string): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  label: string,
+  externalSignal?: AbortSignal,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
 
   if (__DEV__) {
     console.log(`[FeedAI API] ${label} → ${url}`);
@@ -105,6 +121,9 @@ async function fetchWithTimeout(url: string, init: RequestInit, label: string): 
       console.warn(`[FeedAI API] ${label} failed`, e);
     }
     if (e instanceof Error && e.name === 'AbortError') {
+      if (externalSignal?.aborted) {
+        throw new Error('Analyse annulée.');
+      }
       throw new Error(`Délai dépassé (${REQUEST_TIMEOUT_MS / 1000}s) pour ${label}. ${networkHint()}`);
     }
     throw new Error(
@@ -187,12 +206,15 @@ export async function previewGrade(params: PreviewGradeParams): Promise<string> 
   return data.graded_image_base64;
 }
 
+type AnalyzeBatchError = { photo_id: string; detail: string };
+
 async function uploadBatch(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
   gradeIntensity: number,
-): Promise<FeedPhoto[]> {
+  signal?: AbortSignal,
+): Promise<{ photos: FeedPhoto[]; errors: AnalyzeBatchError[] }> {
   const form = new FormData();
   form.append('photo_ids', JSON.stringify(photos.map((p) => p.id)));
   photos.forEach((p, i) => {
@@ -210,17 +232,28 @@ async function uploadBatch(
     `${API_BASE}/api/analyze`,
     { method: 'POST', body: form },
     'analyze',
+    signal,
   );
 
+  const data = (await res.json()) as {
+    photos?: AnalyzePhotoResponse[];
+    errors?: { photo_id: string; detail: string }[];
+  };
+
+  const batchErrors = data.errors ?? [];
+
   if (!res.ok) {
+    if (batchErrors.length > 0) {
+      return { photos: [], errors: batchErrors };
+    }
     throw new Error(await readApiError(res, `Analyse échouée (${res.status})`));
   }
 
-  const data = (await res.json()) as { photos: AnalyzePhotoResponse[] };
+  const analyzedPayload = data.photos ?? [];
   const byId = new Map(photos.map((p) => [p.id, p]));
   const out: FeedPhoto[] = [];
 
-  for (const p of data.photos) {
+  for (const p of analyzedPayload) {
     const local = byId.get(p.id);
     const uploadUri = local?.uri ?? '';
     let originalUri = local?.originalUri;
@@ -251,7 +284,14 @@ async function uploadBatch(
     });
   }
 
-  return out;
+  return { photos: out, errors: batchErrors };
+}
+
+function formatAnalyzeWarnings(errors: AnalyzeBatchError[]): string[] {
+  return errors.map((e) => {
+    const shortId = e.photo_id.length > 8 ? `${e.photo_id.slice(0, 8)}…` : e.photo_id;
+    return `${shortId} : ${e.detail}`;
+  });
 }
 
 export type PhotoSelectionSummary = {
@@ -260,17 +300,44 @@ export type PhotoSelectionSummary = {
   excluded: number;
 };
 
+function formatSelectionProgressLabel(selection: {
+  kept: number;
+  imported: number;
+  excludedCount: number;
+}): string {
+  if (selection.excludedCount > 0) {
+    return `${STEP_LABELS[1]} · ${selection.kept}/${selection.imported} dans la grille · ${selection.excludedCount} en réserve`;
+  }
+  return `${STEP_LABELS[1]} · ${selection.kept} photos`;
+}
+
+export type PipelineOptions = {
+  signal?: AbortSignal;
+};
+
+export type AnalyzePhotosResult = {
+  photos: FeedPhoto[];
+  warnings: string[];
+};
+
 export async function analyzePhotos(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
   gradeIntensity: number,
   onProgress?: PipelineProgressCallback,
-): Promise<FeedPhoto[]> {
+  options?: PipelineOptions,
+): Promise<AnalyzePhotosResult> {
+  const signal = options?.signal;
   const batchTotal = Math.max(1, Math.ceil(photos.length / BATCH_SIZE));
   const results: FeedPhoto[] = [];
+  const warnings: string[] = [];
 
   for (let i = 0; i < photos.length; i += BATCH_SIZE) {
+    if (signal?.aborted) {
+      throw new Error('Analyse annulée.');
+    }
+
     const batchIndex = Math.floor(i / BATCH_SIZE) + 1;
     const batch = photos.slice(i, i + BATCH_SIZE);
 
@@ -283,23 +350,35 @@ export async function analyzePhotos(
       photoTotal: photos.length,
     });
 
-    const analyzed = await uploadBatch(batch, styleId, artisticDirection, gradeIntensity);
+    const { photos: analyzed, errors } = await uploadBatch(
+      batch,
+      styleId,
+      artisticDirection,
+      gradeIntensity,
+      signal,
+    );
     results.push(...analyzed);
+    warnings.push(...formatAnalyzeWarnings(errors));
+  }
+
+  if (results.length === 0 && warnings.length > 0) {
+    throw new Error(
+      warnings.length === 1
+        ? `Analyse impossible : ${warnings[0]}`
+        : `Aucune photo analysée (${warnings.length} erreurs).`,
+    );
   }
 
   const selection = selectPhotosForFeed(results);
 
   onProgress?.({
     step: 1,
-    label:
-      selection.excluded > 0
-        ? `${STEP_LABELS[1]} · ${selection.kept}/${selection.imported} retenues`
-        : `${STEP_LABELS[1]} · ${selection.kept} photos`,
+    label: formatSelectionProgressLabel(selection),
     photosProcessed: selection.kept,
     photoTotal: selection.imported,
   });
 
-  return selection.photos;
+  return { photos: [...selection.active, ...selection.excluded], warnings };
 }
 
 type GenerateFeedApiVariant = {
@@ -313,7 +392,12 @@ export async function generateFeedVariants(
   styleId: string,
   artisticDirection: string,
   onProgress?: PipelineProgressCallback,
+  options?: PipelineOptions,
 ): Promise<FeedVariant[]> {
+  if (options?.signal?.aborted) {
+    throw new Error('Analyse annulée.');
+  }
+
   onProgress?.({ step: 2, label: STEP_LABELS[2], photoTotal: photos.length });
 
   const res = await fetchWithTimeout(
@@ -335,6 +419,8 @@ export async function generateFeedVariants(
       }),
     },
     'generate-feed',
+    options?.signal,
+    GENERATE_FEED_TIMEOUT_MS,
   );
 
   if (!res.ok) {
@@ -364,6 +450,7 @@ export type CaptionRequest = {
   category: string;
   scoreReason: string;
   tone?: CaptionTone;
+  captionCategory?: CaptionCategory;
   slotIndex?: number;
   slotKind?: 'single' | 'carousel';
   /** Régénération : tente OpenAI si quota (sinon banque locale premium). */
@@ -389,6 +476,7 @@ export async function fetchPhotoCaptions(params: CaptionRequest): Promise<string
   form.append('category', params.category);
   form.append('score_reason', params.scoreReason);
   form.append('tone', params.tone ?? 'mood');
+  form.append('caption_category', params.captionCategory ?? 'ambiance');
   if (params.slotIndex !== undefined) {
     form.append('slot_index', String(params.slotIndex));
   }
@@ -452,23 +540,78 @@ export async function fetchPhotoHashtags(params: HashtagRequest): Promise<string
   return data.hashtags?.length ? data.hashtags : [];
 }
 
+/** Analyse les nouvelles photos puis recalcule la grille sur l’ensemble du feed. */
+export async function runAddPhotosPipeline(
+  existingPhotos: FeedPhoto[],
+  newImports: ImportedPhoto[],
+  styleId: string,
+  artisticDirection: string,
+  gradeIntensity: number,
+  onProgress?: PipelineProgressCallback,
+  options?: PipelineOptions,
+): Promise<{
+  merged: FeedPhoto[];
+  variants: FeedVariant[];
+  addedCount: number;
+  warnings: string[];
+}> {
+  const { photos: newAnalyzed, warnings } = await analyzePhotos(
+    newImports,
+    styleId,
+    artisticDirection,
+    gradeIntensity,
+    onProgress,
+    options,
+  );
+
+  if (newAnalyzed.length === 0) {
+    throw new Error('Aucune des nouvelles photos n’a pu être analysée. Essaie d’autres images.');
+  }
+
+  const merged = [...existingPhotos, ...newAnalyzed];
+  const activeForGrid = getActiveFeedPhotos(merged);
+  const variants = await generateFeedVariants(
+    activeForGrid,
+    styleId,
+    artisticDirection,
+    onProgress,
+    options,
+  );
+  return { merged, variants, addedCount: newAnalyzed.length, warnings };
+}
+
 export async function runFullPipeline(
   photos: ImportedPhoto[],
   styleId: string,
   artisticDirection: string,
   gradeIntensity: number,
   onProgress?: PipelineProgressCallback,
-): Promise<{ analyzed: FeedPhoto[]; variants: FeedVariant[] }> {
+  options?: PipelineOptions,
+): Promise<{ analyzed: FeedPhoto[]; variants: FeedVariant[]; warnings: string[] }> {
   const health = await checkApiHealth();
   if (!health.openaiOk && __DEV__) {
     console.warn('[FeedAI] OpenAI non disponible:', health.openaiReason);
   }
-  const analyzed = await analyzePhotos(photos, styleId, artisticDirection, gradeIntensity, onProgress);
+  const { photos: analyzed, warnings } = await analyzePhotos(
+    photos,
+    styleId,
+    artisticDirection,
+    gradeIntensity,
+    onProgress,
+    options,
+  );
 
-  if (analyzed.length === 0) {
+  const activeForGrid = getActiveFeedPhotos(analyzed);
+  if (activeForGrid.length === 0) {
     throw new Error('Aucune photo exploitable. Essaie avec d’autres images.');
   }
 
-  const variants = await generateFeedVariants(analyzed, styleId, artisticDirection, onProgress);
-  return { analyzed, variants };
+  const variants = await generateFeedVariants(
+    activeForGrid,
+    styleId,
+    artisticDirection,
+    onProgress,
+    options,
+  );
+  return { analyzed, variants, warnings };
 }

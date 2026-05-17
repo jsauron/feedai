@@ -1,5 +1,7 @@
 import type { FeedPhoto } from '@/stores/feedStore';
 
+import { markPhotoFeedExcluded } from '@/lib/feed-excluded';
+
 /** Exclure seulement les photos vraiment inutilisables (pas les « moins belles »). */
 export function isHardReject(scores: FeedPhoto['scores']): boolean {
   if (scores.overall < 28) return true;
@@ -9,14 +11,15 @@ export function isHardReject(scores: FeedPhoto['scores']): boolean {
 }
 
 /**
- * Retient l’essentiel de l’import : le flag reject sert au classement du feed,
- * pas à supprimer la moitié des photos.
+ * Sépare photos actives (grille) et exclues (fin de feed, style appliqué).
+ * Le flag reject sert au classement, pas à supprimer la moitié des photos.
  */
 export function selectPhotosForFeed(all: FeedPhoto[]): {
-  photos: FeedPhoto[];
+  active: FeedPhoto[];
+  excluded: FeedPhoto[];
   imported: number;
   kept: number;
-  excluded: number;
+  excludedCount: number;
 } {
   const byId = new Map<string, FeedPhoto>();
   for (const photo of all) {
@@ -25,7 +28,6 @@ export function selectPhotosForFeed(all: FeedPhoto[]): {
   const unique = [...byId.values()];
   const imported = unique.length;
 
-  const catastrophic = unique.filter((p) => isHardReject(p.scores));
   let kept = unique.filter((p) => !isHardReject(p.scores));
 
   const minKeep = Math.max(3, Math.ceil(imported * 0.9));
@@ -34,10 +36,17 @@ export function selectPhotosForFeed(all: FeedPhoto[]): {
     kept = sorted.slice(0, Math.min(imported, minKeep));
   }
 
+  const keptIds = new Set(kept.map((p) => p.id));
+  const excludedRaw = unique.filter((p) => !keptIds.has(p.id));
+
+  const active = kept.map((p) => ({ ...p, feedExcluded: false, feedAuthorized: true }));
+  const excluded = excludedRaw.map((p) => markPhotoFeedExcluded(p));
+
   return {
-    photos: kept,
+    active,
+    excluded,
     imported,
-    kept: kept.length,
-    excluded: imported - kept.length,
+    kept: active.length,
+    excludedCount: excluded.length,
   };
 }

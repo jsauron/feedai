@@ -18,6 +18,7 @@ import { theme } from '@/constants/theme';
 import { compressImage, makePhotoId } from '@/lib/images';
 import { extractPhotoMetadata } from '@/lib/photo-metadata';
 import { persistPhotoUri } from '@/lib/photo-storage';
+import { flushUiFrame } from '@/lib/ui-flush';
 import { PHOTO_LIMIT, usePhotoStore } from '@/stores/photoStore';
 
 const GAP = 2;
@@ -60,6 +61,7 @@ export function PhotoPicker() {
     const assets = result.assets.slice(0, remaining);
     setCompressing(true);
     setCompressProgress(0, assets.length);
+    await flushUiFrame();
 
     try {
       const importBaseIndex = photos.length;
@@ -99,7 +101,7 @@ export function PhotoPicker() {
 
   return (
     <View style={styles.wrap}>
-      <Modal visible={isCompressing && photos.length > 0} transparent animationType="fade">
+      <Modal visible={isCompressing} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.overlayCard}>
             <ActivityIndicator size="large" color={theme.accent.primary} />

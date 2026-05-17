@@ -2,8 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { resolveStyleId } from '@/constants/style-migration';
 import { applyPhotoRemovalToVariant, countPhotosInSlots } from '@/lib/feed-remove-photo';
-import { mergeSlotsIntoCarousel, slotsToPhotoIds } from '@/lib/feed-carousel-merge';
+import {
+  mergeSlotsIntoCarousel,
+  reorderSlotsArray,
+  slotsToPhotoIds,
+} from '@/lib/feed-carousel-merge';
 import { swapPhotoIds } from '@/lib/feed-utils';
 
 export type PhotoScores = {
@@ -35,6 +40,10 @@ export type FeedPhoto = {
   latitude?: number;
   longitude?: number;
   importIndex?: number;
+  /** Hors grille FeedAI (affichée en fin de feed, style appliqué). */
+  feedExcluded?: boolean;
+  /** Réintégrée manuellement dans la grille. */
+  feedAuthorized?: boolean;
 };
 
 export type FeedSlot = {
@@ -51,6 +60,8 @@ export type FeedVariant = {
 
 export type GeneratedFeed = {
   id: string;
+  /** Nom personnalisé (optionnel). */
+  name?: string;
   styleId: string;
   artisticDirection: string;
   /** 0.35–1.0 — intensité LUT / retouche utilisée à la génération */
@@ -71,12 +82,16 @@ type FeedState = {
   setActiveVariant: (feedId: string, index: number) => void;
   swapPhotos: (feedId: string, photoIdA: string, photoIdB: string) => void;
   mergeSlotsIntoCarousel: (feedId: string, sourceSlotIndex: number, targetSlotIndex: number) => string | null;
+  reorderSlots: (feedId: string, fromSlotIndex: number, toSlotIndex: number) => void;
   reorderPhotos: (feedId: string, photoIds: string[]) => void;
   updateFeed: (feedId: string, updates: Partial<GeneratedFeed>) => void;
+  renameFeed: (feedId: string, name: string) => void;
   updatePhoto: (feedId: string, photoId: string, patch: Partial<FeedPhoto>) => void;
   removeFeed: (feedId: string) => void;
   /** Retire une photo du feed (toutes variantes). Erreur si dernière photo. */
   removePhotoFromFeed: (feedId: string, photoId: string) => string | null;
+  /** Réintègre une photo exclue en fin de grille (nouveau slot en dernière position). */
+  authorizePhotoInFeed: (feedId: string, photoId: string) => string | null;
   getFeed: (id: string) => GeneratedFeed | undefined;
 };
 
@@ -119,30 +134,53 @@ export const useFeedStore = create<FeedState>()(
         set((state) => ({
           feeds: state.feeds.map((f) => {
             if (f.id !== feedId) return f;
-            const variants = [...f.variants];
-            const active = variants[f.activeVariantIndex];
+            const active = f.variants[f.activeVariantIndex];
             if (!active) return f;
 
-            const result = mergeSlotsIntoCarousel(
+            const check = mergeSlotsIntoCarousel(
               active.slots,
               sourceSlotIndex,
               targetSlotIndex,
             );
-            if (!result.ok) {
-              errorMessage = result.message;
+            if (!check.ok) {
+              errorMessage = check.message;
               return f;
             }
 
-            variants[f.activeVariantIndex] = {
-              ...active,
-              slots: result.slots,
-              photoIds: slotsToPhotoIds(result.slots),
-            };
+            const variants = f.variants.map((variant) => {
+              const result = mergeSlotsIntoCarousel(
+                variant.slots,
+                sourceSlotIndex,
+                targetSlotIndex,
+              );
+              if (!result.ok) return variant;
+              return {
+                ...variant,
+                slots: result.slots,
+                photoIds: slotsToPhotoIds(result.slots),
+              };
+            });
+
             return { ...f, variants };
           }),
         }));
         return errorMessage;
       },
+      reorderSlots: (feedId, fromSlotIndex, toSlotIndex) =>
+        set((state) => ({
+          feeds: state.feeds.map((f) => {
+            if (f.id !== feedId) return f;
+            const variants = f.variants.map((variant) => {
+              const slots = reorderSlotsArray(variant.slots, fromSlotIndex, toSlotIndex);
+              return {
+                ...variant,
+                slots,
+                photoIds: slotsToPhotoIds(slots),
+              };
+            });
+            return { ...f, variants };
+          }),
+        })),
       reorderPhotos: (feedId, photoIds) =>
         set((state) => ({
           feeds: state.feeds.map((f) => {
@@ -158,6 +196,12 @@ export const useFeedStore = create<FeedState>()(
       updateFeed: (feedId, updates) =>
         set((state) => ({
           feeds: state.feeds.map((f) => (f.id === feedId ? { ...f, ...updates } : f)),
+        })),
+      renameFeed: (feedId, name) =>
+        set((state) => ({
+          feeds: state.feeds.map((f) =>
+            f.id === feedId ? { ...f, name: name.trim() || undefined } : f,
+          ),
         })),
       updatePhoto: (feedId, photoId, patch) =>
         set((state) => ({
@@ -179,6 +223,56 @@ export const useFeedStore = create<FeedState>()(
               state.currentFeedId === feedId ? (feeds[0]?.id ?? null) : state.currentFeedId,
           };
         }),
+      authorizePhotoInFeed: (feedId, photoId) => {
+        let errorMessage: string | null = null;
+        set((state) => ({
+          feeds: state.feeds.map((f) => {
+            if (f.id !== feedId) return f;
+            const photo = f.photos.find((p) => p.id === photoId);
+            if (!photo) {
+              errorMessage = 'Photo introuvable.';
+              return f;
+            }
+            const alreadyInGrid = f.variants.some((v) =>
+              v.slots.some((s) => s.photoIds.includes(photoId)),
+            );
+            if (alreadyInGrid && photo.feedExcluded !== true) {
+              errorMessage = 'Cette photo est déjà dans le feed.';
+              return f;
+            }
+
+            const photos = f.photos.map((p) =>
+              p.id === photoId
+                ? { ...p, feedExcluded: false, feedAuthorized: true }
+                : p,
+            );
+
+            const variants = f.variants.map((variant) => {
+              const cleaned = variant.slots
+                .map((slot) => ({
+                  ...slot,
+                  photoIds: slot.photoIds.filter((id) => id !== photoId),
+                }))
+                .filter((slot) => slot.photoIds.length > 0);
+
+              cleaned.push({
+                photoIds: [photoId],
+                kind: 'single',
+                reason: 'Réintégrée dans le feed',
+              });
+
+              return {
+                ...variant,
+                slots: cleaned,
+                photoIds: slotsToPhotoIds(cleaned),
+              };
+            });
+
+            return { ...f, photos, variants };
+          }),
+        }));
+        return errorMessage;
+      },
       removePhotoFromFeed: (feedId, photoId) => {
         let errorMessage: string | null = null;
         set((state) => ({
@@ -204,7 +298,12 @@ export const useFeedStore = create<FeedState>()(
         }));
         return errorMessage;
       },
-      getFeed: (id) => get().feeds.find((f) => f.id === id),
+      getFeed: (id) => {
+        const feed = get().feeds.find((f) => f.id === id);
+        if (!feed) return undefined;
+        const styleId = resolveStyleId(feed.styleId);
+        return styleId === feed.styleId ? feed : { ...feed, styleId };
+      },
     }),
     {
       name: 'feedai-feeds',

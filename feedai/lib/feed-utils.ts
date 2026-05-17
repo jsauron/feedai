@@ -1,3 +1,4 @@
+import { isActiveInFeed } from '@/lib/feed-excluded';
 import type { FeedPhoto, FeedSlot, FeedVariant } from '@/stores/feedStore';
 
 /** Libellés des 3 variantes renvoyées par l’API (ordre fixe). */
@@ -41,9 +42,10 @@ function shouldClusterPair(a: FeedPhoto, b: FeedPhoto): boolean {
 
 /** Reconstruit les slots si l’API n’en a pas renvoyé (feeds legacy). */
 export function inferSlotsFromPhotos(photos: FeedPhoto[]): FeedSlot[] {
-  if (photos.length === 0) return [];
+  const active = photos.filter(isActiveInFeed);
+  if (active.length === 0) return [];
 
-  const sorted = [...photos].sort((a, b) => {
+  const sorted = [...active].sort((a, b) => {
     const ia = a.importIndex ?? 10_000;
     const ib = b.importIndex ?? 10_000;
     if (ia !== ib) return ia - ib;
@@ -76,7 +78,7 @@ export function inferSlotsFromPhotos(photos: FeedPhoto[]): FeedSlot[] {
 }
 
 export function normalizeVariantSlots(variant: FeedVariant, photos: FeedPhoto[]): FeedSlot[] {
-  const knownIds = new Set(photos.map((p) => p.id));
+  const knownIds = new Set(photos.filter(isActiveInFeed).map((p) => p.id));
 
   if (variant.slots?.length) {
     return variant.slots
@@ -91,8 +93,11 @@ export function normalizeVariantSlots(variant: FeedVariant, photos: FeedPhoto[])
       })
       .filter((slot): slot is FeedSlot => slot !== null);
   }
+  const activePhotos = photos.filter(isActiveInFeed);
   const ordered =
-    variant.photoIds.length > 0 ? getOrderedPhotos(photos, variant.photoIds) : photos;
+    variant.photoIds.length > 0
+      ? getOrderedPhotos(activePhotos, variant.photoIds)
+      : activePhotos;
   return inferSlotsFromPhotos(ordered);
 }
 

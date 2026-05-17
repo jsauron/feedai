@@ -20,8 +20,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhotoAnalysisPanel } from '@/components/feed/PhotoAnalysisPanel';
 import {
+  CAPTION_CATEGORIES,
   CAPTION_TONES,
+  DEFAULT_CAPTION_CATEGORY,
   DEFAULT_CAPTION_TONE,
+  type CaptionCategory,
   type CaptionTone,
 } from '@/constants/captions';
 import {
@@ -31,6 +34,7 @@ import {
 } from '@/constants/hashtags';
 import { theme } from '@/constants/theme';
 import { fetchPhotoCaptions, fetchPhotoHashtags } from '@/lib/api';
+import { ensureCaptionsWithEmoji } from '@/lib/caption-emoji';
 import { formatHashtagBlock, joinCaptionAndHashtags } from '@/lib/hashtag-format';
 import { hasOriginalVersion } from '@/lib/original-storage';
 import type { FeedPhoto } from '@/stores/feedStore';
@@ -84,9 +88,11 @@ export function PhotoViewerModal({
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<FeedPhoto>>(null);
   const skipToneReload = useRef(true);
+  const skipCategoryReload = useRef(true);
   const skipHashtagReload = useRef(true);
+  const lastOpenKey = useRef('');
+  const captionRequestId = useRef(0);
   const [index, setIndex] = useState(initialIndex);
-  const [compareMode, setCompareMode] = useState<'after' | 'before'>('after');
   const [showOriginal, setShowOriginal] = useState(false);
   const [captions, setCaptions] = useState<string[]>([]);
   const [hashtags, setHashtags] = useState<string[]>([]);
@@ -94,7 +100,10 @@ export function PhotoViewerModal({
   const [loadingHashtags, setLoadingHashtags] = useState(false);
   const [selectedCaption, setSelectedCaption] = useState(0);
   const [tone, setTone] = useState<CaptionTone>(DEFAULT_CAPTION_TONE);
+  const [captionCategory, setCaptionCategory] = useState<CaptionCategory>(DEFAULT_CAPTION_CATEGORY);
   const [hashtagMode, setHashtagMode] = useState<HashtagMode>(initialHashtagMode);
+
+  const photoIdsKey = useMemo(() => photos.map((p) => p.id).join('|'), [photos]);
 
   const current = photos[index];
   const captionAnchor = photos[0];
@@ -134,7 +143,6 @@ export function PhotoViewerModal({
       const source = isCarousel ? captionAnchor : photo;
       if (!source || hashtagMode === 'none') {
         setHashtags([]);
-        applyHashtagsToSlot([], 'none');
         return;
       }
 
@@ -178,13 +186,20 @@ export function PhotoViewerModal({
       if (!source) return;
 
       if (!force && cachedCaptions(photo)?.length) {
-        setCaptions(cachedCaptions(photo)!);
+        setCaptions(
+          ensureCaptionsWithEmoji(
+            cachedCaptions(photo)!,
+            source.scores.category,
+            captionCategory,
+          ),
+        );
         setSelectedCaption(0);
         return;
       }
+      const requestId = ++captionRequestId.current;
       setLoadingCaptions(true);
       try {
-        const next = await fetchPhotoCaptions({
+        const raw = await fetchPhotoCaptions({
           uri: source.uri,
           styleId,
           styleName,
@@ -192,20 +207,34 @@ export function PhotoViewerModal({
           category: source.scores.category,
           scoreReason: source.scores.reason,
           tone,
+          captionCategory,
           slotIndex,
           slotKind: isCarousel ? 'carousel' : slotKind,
           forceAi: force,
         });
+        if (requestId !== captionRequestId.current) return;
+
+        const next = ensureCaptionsWithEmoji(raw, source.scores.category, captionCategory);
         setCaptions(next);
         setSelectedCaption(0);
-        applyCaptionsToSlot(next);
+        const existing = cachedCaptions(photo);
+        if (
+          !existing?.length ||
+          existing.length !== next.length ||
+          existing.some((line, i) => line !== next[i])
+        ) {
+          applyCaptionsToSlot(next);
+        }
       } catch (e) {
+        if (requestId !== captionRequestId.current) return;
         Alert.alert(
           'Légendes',
           e instanceof Error ? e.message : 'Impossible de générer les légendes.',
         );
       } finally {
-        setLoadingCaptions(false);
+        if (requestId === captionRequestId.current) {
+          setLoadingCaptions(false);
+        }
       }
     },
     [
@@ -218,19 +247,31 @@ export function PhotoViewerModal({
       styleId,
       styleName,
       tone,
+      captionCategory,
     ],
   );
 
   useEffect(() => {
-    if (!visible || !photos.length) return;
+    if (!visible) {
+      lastOpenKey.current = '';
+      return;
+    }
+    if (!photos.length) return;
+
+    const openKey = `${initialIndex}:${photoIdsKey}`;
+    if (lastOpenKey.current === openKey) return;
+    lastOpenKey.current = openKey;
+
     const photo = photos[initialIndex] ?? photos[0];
     setIndex(initialIndex);
     setShowOriginal(false);
-    setCompareMode('after');
+    skipToneReload.current = true;
+    skipCategoryReload.current = true;
+    skipHashtagReload.current = true;
     void loadCaptions(photo);
     void loadHashtags(photo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when opening another slot
-  }, [visible, initialIndex, photos]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open slot / photo set only
+  }, [visible, initialIndex, photoIdsKey]);
 
   useEffect(() => {
     if (!visible) return;
@@ -246,7 +287,15 @@ export function PhotoViewerModal({
       setShowOriginal(false);
       if (isCarousel) {
         const cached = captionAnchor?.captions;
-        if (cached?.length) setCaptions(cached);
+        if (cached?.length) {
+          setCaptions(
+            ensureCaptionsWithEmoji(
+              cached,
+              captionAnchor?.scores.category ?? 'lifestyle',
+              captionCategory,
+            ),
+          );
+        }
         const cachedTags = captionAnchor ? cachedHashtags(captionAnchor) : undefined;
         if (cachedTags?.length) setHashtags(cachedTags);
       } else {
@@ -268,6 +317,12 @@ export function PhotoViewerModal({
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const onCategoryChange = (next: CaptionCategory) => {
+    if (next === captionCategory) return;
+    setCaptionCategory(next);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
   useEffect(() => {
     if (!visible) {
       skipToneReload.current = true;
@@ -280,6 +335,19 @@ export function PhotoViewerModal({
     void loadCaptions(current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- regen when tone changes
   }, [tone]);
+
+  useEffect(() => {
+    if (!visible) {
+      skipCategoryReload.current = true;
+      return;
+    }
+    if (!current || skipCategoryReload.current) {
+      skipCategoryReload.current = false;
+      return;
+    }
+    void loadCaptions(current, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- regen when category changes
+  }, [captionCategory]);
 
   useEffect(() => {
     if (!visible) {
@@ -370,55 +438,15 @@ export function PhotoViewerModal({
             renderItem={({ item, index: slideIndex }) => {
               const itemCanCompare = hasOriginalVersion(item);
               const itemShowBefore =
-                slideIndex === index &&
-                itemCanCompare &&
-                (compareMode === 'before' || showOriginal);
+                slideIndex === index && itemCanCompare && showOriginal;
               const itemUri =
                 itemShowBefore && item.originalUri ? item.originalUri : item.uri;
               return (
                 <View style={styles.slide}>
-                  {itemCanCompare && slideIndex === index ? (
-                    <View style={styles.compareRow}>
-                      <Pressable
-                        style={[
-                          styles.compareBtn,
-                          compareMode === 'before' && styles.compareBtnActive,
-                        ]}
-                        onPress={() => {
-                          setCompareMode('before');
-                          setShowOriginal(false);
-                        }}>
-                        <Text
-                          style={[
-                            styles.compareBtnText,
-                            compareMode === 'before' && styles.compareBtnTextActive,
-                          ]}>
-                          Avant
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        style={[
-                          styles.compareBtn,
-                          compareMode === 'after' && styles.compareBtnActive,
-                        ]}
-                        onPress={() => {
-                          setCompareMode('after');
-                          setShowOriginal(false);
-                        }}>
-                        <Text
-                          style={[
-                            styles.compareBtnText,
-                            compareMode === 'after' && styles.compareBtnTextActive,
-                          ]}>
-                          Après
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
                   <Pressable
                     style={styles.imagePress}
                     onPressIn={() => {
-                      if (slideIndex === index && itemCanCompare && compareMode === 'after') {
+                      if (slideIndex === index && itemCanCompare) {
                         setShowOriginal(true);
                       }
                     }}
@@ -429,7 +457,7 @@ export function PhotoViewerModal({
                         <Text style={styles.holdHintText}>
                           {itemShowBefore
                             ? 'Original galerie'
-                            : 'Retouche FeedAI · maintenir = aperçu rapide'}
+                            : 'Maintenir pour voir l’original'}
                         </Text>
                       </View>
                     ) : null}
@@ -469,6 +497,25 @@ export function PhotoViewerModal({
             </Pressable>
           </View>
 
+          <Text style={styles.chipSectionLabel}>Voix</Text>
+          <View style={styles.toneRow}>
+            {CAPTION_CATEGORIES.map((c) => (
+              <Pressable
+                key={c.id}
+                style={[styles.toneChip, captionCategory === c.id && styles.toneChipActive]}
+                onPress={() => onCategoryChange(c.id)}>
+                <Text
+                  style={[
+                    styles.toneLabel,
+                    captionCategory === c.id && styles.toneLabelActive,
+                  ]}>
+                  {c.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.chipSectionLabel}>Format</Text>
           <View style={styles.toneRow}>
             {CAPTION_TONES.map((t) => (
               <Pressable
@@ -615,33 +662,6 @@ const styles = StyleSheet.create({
     height: IMAGE_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
-  },
-  compareRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 24,
-    width: '100%',
-  },
-  compareBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: 'center',
-    backgroundColor: theme.bg.card,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  compareBtnActive: {
-    borderColor: theme.accent.primary,
-  },
-  compareBtnText: {
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 13,
-    color: theme.text.muted,
-  },
-  compareBtnTextActive: {
-    color: theme.accent.primary,
   },
   imagePress: {
     width: '100%',
@@ -709,13 +729,21 @@ const styles = StyleSheet.create({
   reloadDisabled: {
     opacity: 0.45,
   },
+  chipSectionLabel: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.muted,
+    marginTop: 8,
+  },
   toneRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 4,
   },
   toneChip: {
-    flex: 1,
+    minWidth: '30%',
+    flexGrow: 1,
     paddingVertical: 8,
     borderRadius: 100,
     alignItems: 'center',

@@ -19,8 +19,9 @@ export default function FeedStackLayout() {
   return (
     <Stack screenOptions={headerOptions}>
       <Stack.Screen name="[id]" options={{ title: 'Ton feed' }} />
+      <Stack.Screen name="add-photos" options={{ title: 'Ajouter des photos' }} />
       <Stack.Screen name="export" options={{ title: 'Exporter' }} />
-      <Stack.Screen name="publish" options={{ title: 'Publier sur Instagram' }} />
+      <Stack.Screen name="publish" options={{ title: 'Publication Instagram' }} />
     </Stack>
   );
 }

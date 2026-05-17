@@ -11,6 +11,33 @@ export function canDragSlotForCarouselMerge(slot: FeedSlot): boolean {
   return slot.photoIds.length === 1;
 }
 
+export function reorderSlotsArray(
+  slots: FeedSlot[],
+  fromIndex: number,
+  toIndex: number,
+): FeedSlot[] {
+  if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return slots;
+  if (fromIndex >= slots.length || toIndex >= slots.length) return slots;
+  const next = [...slots];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) return slots;
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+/** Zone centrale d’une case : fusion carrousel ; bords : réordonnancement. */
+export function isDropCenteredOnCell(
+  localX: number,
+  localY: number,
+  cellWidth: number,
+  cellHeight: number,
+): boolean {
+  if (cellWidth <= 0 || cellHeight <= 0) return true;
+  const relX = localX / cellWidth;
+  const relY = localY / cellHeight;
+  return relX >= 0.28 && relX <= 0.72 && relY >= 0.28 && relY <= 0.72;
+}
+
 export function isValidCarouselDropTarget(
   slots: FeedSlot[],
   sourceSlotIndex: number,

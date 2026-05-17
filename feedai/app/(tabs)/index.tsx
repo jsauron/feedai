@@ -70,9 +70,12 @@ export default function HomeScreen() {
               Ton dernier feed — appuie sur la grille pour l’ouvrir. Pour changer de style sans réimporter, utilise
               l’étape Style ou le bouton ci-dessous.
             </Text>
-            <Pressable onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
-              <FeedGrid photos={feed.photos} variant={variant} scoreDisplay="hidden" />
-            </Pressable>
+            <FeedGrid
+              photos={feed.photos}
+              variant={variant}
+              scoreDisplay="hidden"
+              onSlotPress={() => router.push(`/(tabs)/feed/${feed.id}`)}
+            />
           </View>
         ) : (
           <Text style={styles.body}>

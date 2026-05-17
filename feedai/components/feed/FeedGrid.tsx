@@ -1,25 +1,52 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
 
-import {
-  canDragSlotForCarouselMerge,
-  isValidCarouselDropTarget,
-} from '@/lib/feed-carousel-merge';
 import {
   INSTAGRAM_FEED_COLS,
   INSTAGRAM_FEED_GAP,
   feedGridCellHeight,
   feedGridColumnWidth,
 } from '@/constants/instagram';
-import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
 import { theme } from '@/constants/theme';
+import {
+  canDragSlotForCarouselMerge,
+  INSTAGRAM_CAROUSEL_MAX,
+  isDropCenteredOnCell,
+  isValidCarouselDropTarget,
+} from '@/lib/feed-carousel-merge';
+import { getExcludedFeedPhotos } from '@/lib/feed-excluded';
+import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
 import type { FeedPhoto, FeedSlot, FeedVariant } from '@/stores/feedStore';
 
 const GAP = INSTAGRAM_FEED_GAP;
 const COLS = INSTAGRAM_FEED_COLS;
+/** Tolérance autour des cases pour le drop (bords de grille, dernière ligne). */
+const DROP_HIT_PADDING = 18;
 
 export type ScoreDisplayMode = 'hidden' | 'compact' | 'full';
+
+type CellLayout = { x: number; y: number; width: number; height: number };
+
+type GhostSession = {
+  /** Index slot grille, ou -1 si photo exclue (hors grille). */
+  sourceIndex: number;
+  excludedPhotoId?: string;
+  heroUri: string;
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+};
 
 type Props = {
   photos: FeedPhoto[];
@@ -29,11 +56,19 @@ type Props = {
   showOrder?: boolean;
   horizontalPadding?: number;
   scoreDisplay?: ScoreDisplayMode;
-  /** Index du slot source (post unique) en cours de glisser-déposer carrousel. */
-  carouselDragSourceSlotIndex?: number | null;
-  onCarouselDragStart?: (slotIndex: number) => void;
-  onCarouselDrop?: (targetSlotIndex: number) => void;
-  onCarouselDragCancel?: () => void;
+  onReorderSlots?: (fromSlotIndex: number, toSlotIndex: number) => void;
+  onCarouselMerge?: (sourceSlotIndex: number, targetSlotIndex: number) => void;
+  onDragActiveChange?: (active: boolean) => void;
+  onAuthorizeExcluded?: (photoId: string) => void;
+  onExcludedPress?: (photoId: string) => void;
+  /** Drop d’une photo exclue sur un slot (autorise + fusion ou réordonnancement). */
+  onExcludedDropOnSlot?: (
+    photoId: string,
+    targetSlotIndex: number,
+    merge: boolean,
+  ) => void;
+  /** Désactive le scroll parent pendant le maintien (avant activation du drag). */
+  onGridInteractionChange?: (active: boolean) => void;
 };
 
 export function FeedGrid({
@@ -44,64 +79,535 @@ export function FeedGrid({
   showOrder = false,
   horizontalPadding = 24,
   scoreDisplay = 'hidden',
-  carouselDragSourceSlotIndex = null,
-  onCarouselDragStart,
-  onCarouselDrop,
-  onCarouselDragCancel,
+  onReorderSlots,
+  onCarouselMerge,
+  onDragActiveChange,
+  onAuthorizeExcluded,
+  onExcludedPress,
+  onExcludedDropOnSlot,
+  onGridInteractionChange,
 }: Props) {
-  const columnWidth = feedGridColumnWidth(
-    Dimensions.get('window').width,
-    horizontalPadding,
-    GAP,
-    COLS,
-  );
+  const { width: windowWidth } = useWindowDimensions();
+  const columnWidth = feedGridColumnWidth(windowWidth, horizontalPadding, GAP, COLS);
   const cellHeight = feedGridCellHeight(columnWidth);
   const slots = getVariantSlots(variant, photos);
-  const dragActive = carouselDragSourceSlotIndex !== null && carouselDragSourceSlotIndex !== undefined;
+  const excludedPhotos = useMemo(() => getExcludedFeedPhotos(photos), [photos]);
+  const slotsLayoutKey = useMemo(
+    () => slots.map((s) => s.photoIds.join('-')).join('|'),
+    [slots],
+  );
+
+  useEffect(() => {
+    layoutsRef.current.clear();
+  }, [slotsLayoutKey]);
+
+  useEffect(() => {
+    layoutsRef.current.clear();
+  }, [columnWidth, windowWidth]);
+
+  const layoutsRef = useRef<Map<number, CellLayout>>(new Map());
+  const gridWindowRef = useRef({ x: 0, y: 0 });
+  const gridRef = useRef<View>(null);
+  const dragActiveRef = useRef(false);
+  const sessionRef = useRef<GhostSession | null>(null);
+
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [ghost, setGhost] = useState<GhostSession | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [mergeHover, setMergeHover] = useState(false);
+
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const ghostScale = useSharedValue(1);
+  const panActive = useSharedValue(false);
+
+  const measureGridInWindow = useCallback(() => {
+    gridRef.current?.measureInWindow((x, y) => {
+      gridWindowRef.current = { x, y };
+    });
+  }, []);
+
+  const findSlotAtPoint = useCallback((localX: number, localY: number): number | null => {
+    let best: { index: number; dist: number } | null = null;
+    for (const [index, layout] of layoutsRef.current.entries()) {
+      const inX =
+        localX >= layout.x - DROP_HIT_PADDING &&
+        localX <= layout.x + layout.width + DROP_HIT_PADDING;
+      const inY =
+        localY >= layout.y - DROP_HIT_PADDING &&
+        localY <= layout.y + layout.height + DROP_HIT_PADDING;
+      if (!inX || !inY) continue;
+      const cx = layout.x + layout.width / 2;
+      const cy = layout.y + layout.height / 2;
+      const dist = Math.hypot(localX - cx, localY - cy);
+      if (!best || dist < best.dist) {
+        best = { index, dist };
+      }
+    }
+    return best?.index ?? null;
+  }, []);
+
+  const updateHoverFromAbsolute = useCallback(
+    (absoluteX: number, absoluteY: number) => {
+      const session = sessionRef.current;
+      if (!session) return;
+
+      measureGridInWindow();
+      const localX = absoluteX - gridWindowRef.current.x;
+      const localY = absoluteY - gridWindowRef.current.y;
+      const target = findSlotAtPoint(localX, localY);
+      setHoverIndex(target);
+
+      if (target === null || target === session.sourceIndex) {
+        setMergeHover(false);
+        return;
+      }
+
+      const targetLayout = layoutsRef.current.get(target);
+      const targetSlot = slots[target];
+      if (!targetLayout || !targetSlot) {
+        setMergeHover(false);
+        return;
+      }
+
+      const centered = isDropCenteredOnCell(
+        localX - targetLayout.x,
+        localY - targetLayout.y,
+        targetLayout.width,
+        targetLayout.height,
+      );
+
+      if (session.excludedPhotoId) {
+        setMergeHover(
+          centered &&
+            targetSlot.photoIds.length < INSTAGRAM_CAROUSEL_MAX &&
+            !targetSlot.photoIds.includes(session.excludedPhotoId),
+        );
+        return;
+      }
+
+      const sourceSlot = slots[session.sourceIndex];
+      if (!sourceSlot) {
+        setMergeHover(false);
+        return;
+      }
+
+      setMergeHover(
+        centered &&
+          canDragSlotForCarouselMerge(sourceSlot) &&
+          isValidCarouselDropTarget(slots, session.sourceIndex, target),
+      );
+    },
+    [findSlotAtPoint, measureGridInWindow, slots],
+  );
+
+  const resetDragUi = useCallback(() => {
+    sessionRef.current = null;
+    dragActiveRef.current = false;
+    panActive.value = false;
+    setGhost(null);
+    setDraggingIndex(null);
+    setHoverIndex(null);
+    setMergeHover(false);
+    ghostScale.value = withSpring(1);
+    translateX.value = withSpring(0);
+    translateY.value = withSpring(0);
+    onDragActiveChange?.(false);
+  }, [ghostScale, onDragActiveChange, panActive, translateX, translateY]);
+
+  const finishDrag = useCallback(
+    (absoluteX: number, absoluteY: number) => {
+      const session = sessionRef.current;
+      resetDragUi();
+
+      if (!session) return;
+
+      measureGridInWindow();
+      const localX = absoluteX - gridWindowRef.current.x;
+      const localY = absoluteY - gridWindowRef.current.y;
+      const targetIndex = findSlotAtPoint(localX, localY);
+
+      if (targetIndex === null) return;
+
+      const targetLayout = layoutsRef.current.get(targetIndex);
+      const targetSlot = slots[targetIndex];
+      if (!targetLayout || !targetSlot) return;
+
+      const centered = isDropCenteredOnCell(
+        localX - targetLayout.x,
+        localY - targetLayout.y,
+        targetLayout.width,
+        targetLayout.height,
+      );
+
+      if (session.excludedPhotoId) {
+        const canMerge =
+          centered &&
+          targetSlot.photoIds.length < INSTAGRAM_CAROUSEL_MAX &&
+          !targetSlot.photoIds.includes(session.excludedPhotoId);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onExcludedDropOnSlot?.(session.excludedPhotoId, targetIndex, canMerge);
+        return;
+      }
+
+      if (targetIndex === session.sourceIndex) return;
+
+      const sourceSlot = slots[session.sourceIndex];
+      if (!sourceSlot) return;
+
+      if (
+        centered &&
+        canDragSlotForCarouselMerge(sourceSlot) &&
+        isValidCarouselDropTarget(slots, session.sourceIndex, targetIndex)
+      ) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onCarouselMerge?.(session.sourceIndex, targetIndex);
+        return;
+      }
+
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      onReorderSlots?.(session.sourceIndex, targetIndex);
+    },
+    [
+      findSlotAtPoint,
+      measureGridInWindow,
+      onCarouselMerge,
+      onExcludedDropOnSlot,
+      onReorderSlots,
+      resetDragUi,
+      slots,
+    ],
+  );
+
+  const beginDrag = useCallback(
+    (slotIndex: number) => {
+      measureGridInWindow();
+      const layout = layoutsRef.current.get(slotIndex);
+      const slot = slots[slotIndex];
+      const hero = slot ? getPhotosForSlot(photos, slot)[0] : undefined;
+      if (!layout || !hero) return;
+
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+      const session: GhostSession = {
+        sourceIndex: slotIndex,
+        heroUri: hero.uri,
+        originX: layout.x,
+        originY: layout.y,
+        width: layout.width,
+        height: layout.height,
+      };
+      sessionRef.current = session;
+      dragActiveRef.current = true;
+      panActive.value = true;
+      setGhost(session);
+      setDraggingIndex(slotIndex);
+      setHoverIndex(slotIndex);
+      setMergeHover(false);
+      translateX.value = 0;
+      translateY.value = 0;
+      ghostScale.value = withSpring(1.06, { damping: 14, stiffness: 220 });
+      onDragActiveChange?.(true);
+    },
+    [ghostScale, measureGridInWindow, onDragActiveChange, panActive, photos, slots, translateX, translateY],
+  );
+
+  const beginExcludedDrag = useCallback(
+    (photoId: string, uri: string, windowX: number, windowY: number, width: number, height: number) => {
+      measureGridInWindow();
+      const session: GhostSession = {
+        sourceIndex: -1,
+        excludedPhotoId: photoId,
+        heroUri: uri,
+        originX: windowX - gridWindowRef.current.x,
+        originY: windowY - gridWindowRef.current.y,
+        width,
+        height,
+      };
+      sessionRef.current = session;
+      dragActiveRef.current = true;
+      panActive.value = true;
+      setGhost(session);
+      setDraggingIndex(null);
+      setHoverIndex(null);
+      setMergeHover(false);
+      translateX.value = 0;
+      translateY.value = 0;
+      ghostScale.value = withSpring(1.06, { damping: 14, stiffness: 220 });
+      onDragActiveChange?.(true);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    },
+    [ghostScale, measureGridInWindow, onDragActiveChange, panActive, translateX, translateY],
+  );
+
+  const ghostStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: ghostScale.value },
+    ],
+  }));
+
+  const dragEnabled = Boolean(onReorderSlots || onCarouselMerge);
+  const excludedDragEnabled = Boolean(onExcludedDropOnSlot);
 
   return (
-    <View style={styles.grid}>
-      {slots.map((slot, index) => (
-        <FeedSlotCell
-          key={`slot-${index}-${slot.photoIds.join('-')}`}
-          slot={slot}
-          slotIndex={index}
-          slots={slots}
-          photos={photos}
-          columnWidth={columnWidth}
-          cellHeight={cellHeight}
-          showOrder={showOrder}
-          selectedPhotoId={selectedPhotoId}
-          scoreDisplay={scoreDisplay}
-          dragActive={dragActive}
-          isDragSource={dragActive && carouselDragSourceSlotIndex === index}
-          isDropTarget={
-            dragActive &&
-            carouselDragSourceSlotIndex !== null &&
-            isValidCarouselDropTarget(slots, carouselDragSourceSlotIndex, index)
-          }
-          canDrag={canDragSlotForCarouselMerge(slot) && !dragActive}
-          onPress={onSlotPress}
-          onLongPress={
-            onCarouselDragStart && canDragSlotForCarouselMerge(slot)
-              ? () => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  onCarouselDragStart(index);
+    <View style={styles.root}>
+      <View ref={gridRef} style={styles.grid} onLayout={measureGridInWindow}>
+        {slots.map((slot, index) => (
+          <DraggableFeedSlotCell
+            key={`slot-${index}-${slot.photoIds.join('-')}`}
+            slot={slot}
+            slotIndex={index}
+            photos={photos}
+            columnWidth={columnWidth}
+            cellHeight={cellHeight}
+            showOrder={showOrder}
+            selectedPhotoId={selectedPhotoId}
+            scoreDisplay={scoreDisplay}
+            dragEnabled={dragEnabled}
+            dragActiveRef={dragActiveRef}
+            gridDragging={draggingIndex !== null}
+            isDragging={draggingIndex === index}
+            isHoverTarget={hoverIndex === index && draggingIndex !== null && draggingIndex !== index}
+            mergeHover={mergeHover && hoverIndex === index}
+            reorderHover={hoverIndex === index && !mergeHover && draggingIndex !== index}
+            onLayoutCell={(layout) => {
+              layoutsRef.current.set(index, layout);
+            }}
+            onPress={onSlotPress}
+            onDragStart={() => beginDrag(index)}
+            onDragMove={updateHoverFromAbsolute}
+            onDragEnd={finishDrag}
+            onDragCancel={resetDragUi}
+            onInteractionStart={() => onGridInteractionChange?.(true)}
+            onInteractionEnd={() => onGridInteractionChange?.(false)}
+            translateX={translateX}
+            translateY={translateY}
+            panActive={panActive}
+          />
+        ))}
+
+        {ghost ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.ghost,
+              {
+                left: ghost.originX,
+                top: ghost.originY,
+                width: ghost.width,
+                height: ghost.height,
+              },
+              ghostStyle,
+            ]}>
+            <Image source={{ uri: ghost.heroUri }} style={styles.ghostImage} contentFit="cover" />
+          </Animated.View>
+        ) : null}
+      </View>
+
+      {excludedPhotos.length > 0 ? (
+        <View style={styles.excludedSection}>
+          <Text style={styles.excludedTitle}>Hors grille · style appliqué</Text>
+          <Text style={styles.excludedHint}>
+            {excludedPhotos.length} photo{excludedPhotos.length > 1 ? 's' : ''} exclue
+            {excludedPhotos.length > 1 ? 's' : ''} — maintenir puis glisser vers la grille (carrousel ou
+            emplacement), ou « Autoriser ».
+          </Text>
+          <View style={styles.excludedGrid}>
+            {excludedPhotos.map((photo) => (
+              <ExcludedFeedCell
+                key={photo.id}
+                photo={photo}
+                columnWidth={columnWidth}
+                cellHeight={cellHeight}
+                scoreDisplay={scoreDisplay}
+                dragEnabled={excludedDragEnabled}
+                dragActiveRef={dragActiveRef}
+                panActive={panActive}
+                translateX={translateX}
+                translateY={translateY}
+                onPress={() => onExcludedPress?.(photo.id)}
+                onAuthorize={() => onAuthorizeExcluded?.(photo.id)}
+                onDragStart={(layout) =>
+                  beginExcludedDrag(
+                    photo.id,
+                    photo.uri,
+                    layout.windowX,
+                    layout.windowY,
+                    layout.width,
+                    layout.height,
+                  )
                 }
-              : undefined
-          }
-          onDrop={
-            dragActive && onCarouselDrop
-              ? () => onCarouselDrop(index)
-              : undefined
-          }
-          onCancelDrag={
-            dragActive && carouselDragSourceSlotIndex === index
-              ? onCarouselDragCancel
-              : undefined
-          }
-        />
-      ))}
+                onDragMove={updateHoverFromAbsolute}
+                onDragEnd={finishDrag}
+                onDragCancel={resetDragUi}
+                onInteractionStart={() => onGridInteractionChange?.(true)}
+                onInteractionEnd={() => onGridInteractionChange?.(false)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type ExcludedCellLayout = {
+  windowX: number;
+  windowY: number;
+  width: number;
+  height: number;
+};
+
+type ExcludedCellProps = {
+  photo: FeedPhoto;
+  columnWidth: number;
+  cellHeight: number;
+  scoreDisplay: ScoreDisplayMode;
+  dragEnabled: boolean;
+  dragActiveRef: MutableRefObject<boolean>;
+  panActive: SharedValue<boolean>;
+  translateX: SharedValue<number>;
+  translateY: SharedValue<number>;
+  onPress?: () => void;
+  onAuthorize?: () => void;
+  onDragStart: (layout: ExcludedCellLayout) => void;
+  onDragMove: (absoluteX: number, absoluteY: number) => void;
+  onDragEnd: (absoluteX: number, absoluteY: number) => void;
+  onDragCancel: () => void;
+  onInteractionStart: () => void;
+  onInteractionEnd: () => void;
+};
+
+function ExcludedFeedCell({
+  photo,
+  columnWidth,
+  cellHeight,
+  scoreDisplay,
+  dragEnabled,
+  dragActiveRef,
+  panActive,
+  translateX,
+  translateY,
+  onPress,
+  onAuthorize,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+  onDragCancel,
+  onInteractionStart,
+  onInteractionEnd,
+}: ExcludedCellProps) {
+  const cellRef = useRef<View>(null);
+
+  const handleAuthorize = () => {
+    if (dragActiveRef.current) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onAuthorize?.();
+  };
+
+  const handleTap = () => {
+    if (dragActiveRef.current) return;
+    onPress?.();
+  };
+
+  const onInteractionEndIfIdle = () => {
+    if (!dragActiveRef.current) {
+      onInteractionEnd();
+    }
+  };
+
+  const startExcludedDrag = () => {
+    cellRef.current?.measureInWindow((windowX, windowY, width, height) => {
+      onDragStart({ windowX, windowY, width, height });
+    });
+  };
+
+  const longPress = Gesture.LongPress()
+    .enabled(dragEnabled)
+    .minDuration(280)
+    .maxDistance(24)
+    .onTouchesDown(() => {
+      if (dragEnabled) {
+        runOnJS(onInteractionStart)();
+      }
+    })
+    .onStart(() => {
+      runOnJS(startExcludedDrag)();
+    })
+    .onFinalize(() => {
+      runOnJS(onInteractionEndIfIdle)();
+    });
+
+  const pan = Gesture.Pan()
+    .enabled(dragEnabled)
+    .manualActivation(true)
+    .shouldCancelWhenOutside(false)
+    .onTouchesMove((_event, state) => {
+      if (panActive.value) {
+        state.activate();
+      } else {
+        state.fail();
+      }
+    })
+    .onUpdate((e) => {
+      translateX.value = e.translationX;
+      translateY.value = e.translationY;
+      runOnJS(onDragMove)(e.absoluteX, e.absoluteY);
+    })
+    .onEnd((e) => {
+      runOnJS(onDragEnd)(e.absoluteX, e.absoluteY);
+    })
+    .onFinalize((_e, success) => {
+      runOnJS(onInteractionEnd)();
+      if (!success && panActive.value) {
+        runOnJS(onDragCancel)();
+      }
+    });
+
+  const tap = Gesture.Tap().maxDuration(250).onEnd(() => {
+    runOnJS(handleTap)();
+  });
+
+  const gesture = Gesture.Exclusive(Gesture.Simultaneous(longPress, pan), tap);
+
+  return (
+    <View style={[styles.excludedCell, { width: columnWidth }]}>
+      <GestureDetector gesture={gesture}>
+      <View ref={cellRef} collapsable={false}>
+      <Pressable
+        style={[styles.excludedImageWrap, { height: cellHeight }]}
+        onPress={handleTap}
+        accessibilityRole="button"
+        accessibilityLabel={`Photo exclue, score ${photo.scores.overall}`}
+        accessibilityHint="Ouvre le détail de la photo">
+        <Image source={{ uri: photo.uri }} style={styles.image} contentFit="cover" />
+        <View style={styles.excludedOverlay} pointerEvents="none">
+          <View style={styles.excludedStripe} />
+          <Text style={styles.excludedLabel}>Exclue</Text>
+          {photo.scores.reason ? (
+            <Text style={styles.excludedReason} numberOfLines={2}>
+              {photo.scores.reason}
+            </Text>
+          ) : null}
+        </View>
+        {scoreDisplay !== 'hidden' ? (
+          <View style={styles.scoreBadge} pointerEvents="none">
+            <Text style={styles.scoreText}>{photo.scores.overall}/100</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      <Pressable
+        style={styles.authorizeBtn}
+        onPress={handleAuthorize}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Autoriser cette photo dans le feed">
+        <Text style={styles.authorizeBtnText}>Autoriser dans le feed</Text>
+      </Pressable>
+      </View>
+      </GestureDetector>
     </View>
   );
 }
@@ -109,24 +615,33 @@ export function FeedGrid({
 type CellProps = {
   slot: FeedSlot;
   slotIndex: number;
-  slots: FeedSlot[];
   photos: FeedPhoto[];
   columnWidth: number;
   cellHeight: number;
   showOrder: boolean;
   selectedPhotoId?: string | null;
   scoreDisplay: ScoreDisplayMode;
-  dragActive: boolean;
-  isDragSource: boolean;
-  isDropTarget: boolean;
-  canDrag: boolean;
+  dragEnabled: boolean;
+  dragActiveRef: MutableRefObject<boolean>;
+  gridDragging: boolean;
+  isDragging: boolean;
+  isHoverTarget: boolean;
+  mergeHover: boolean;
+  reorderHover: boolean;
+  onLayoutCell: (layout: CellLayout) => void;
   onPress?: (slotIndex: number, heroPhotoId: string) => void;
-  onLongPress?: () => void;
-  onDrop?: () => void;
-  onCancelDrag?: () => void;
+  onDragStart: () => void;
+  onDragMove: (absoluteX: number, absoluteY: number) => void;
+  onDragEnd: (absoluteX: number, absoluteY: number) => void;
+  onDragCancel: () => void;
+  onInteractionStart: () => void;
+  onInteractionEnd: () => void;
+  translateX: SharedValue<number>;
+  translateY: SharedValue<number>;
+  panActive: SharedValue<boolean>;
 };
 
-function FeedSlotCell({
+function DraggableFeedSlotCell({
   slot,
   slotIndex,
   photos,
@@ -135,14 +650,24 @@ function FeedSlotCell({
   showOrder,
   selectedPhotoId,
   scoreDisplay,
-  dragActive,
-  isDragSource,
-  isDropTarget,
-  canDrag,
+  dragEnabled,
+  dragActiveRef,
+  gridDragging,
+  isDragging,
+  isHoverTarget,
+  mergeHover,
+  reorderHover,
+  onLayoutCell,
   onPress,
-  onLongPress,
-  onDrop,
-  onCancelDrag,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+  onDragCancel,
+  onInteractionStart,
+  onInteractionEnd,
+  translateX,
+  translateY,
+  panActive,
 }: CellProps) {
   const slotPhotos = getPhotosForSlot(photos, slot);
   const hero = slotPhotos[0];
@@ -151,81 +676,139 @@ function FeedSlotCell({
   const isCarousel = slot.kind === 'carousel' && slotPhotos.length > 1;
   const selected = selectedPhotoId === hero.id;
 
-  const handlePress = () => {
-    if (dragActive) {
-      if (isDragSource) {
-        onCancelDrag?.();
-        return;
-      }
-      if (isDropTarget && onDrop) {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onDrop();
-        return;
-      }
-      return;
-    }
+  const handleTap = () => {
+    if (dragActiveRef.current) return;
     onPress?.(slotIndex, hero.id);
   };
 
-  return (
-    <Pressable
-      onPress={handlePress}
-      onLongPress={onLongPress}
-      delayLongPress={420}
-      accessibilityRole="button"
-      accessibilityLabel={
-        dragActive && isDropTarget
-          ? `Déposer sur publication ${slotIndex + 1}`
-          : isCarousel
-            ? `Publication ${slotIndex + 1}, carrousel ${slotPhotos.length} photos`
-            : `Publication ${slotIndex + 1}`
+  const onInteractionEndIfIdle = () => {
+    if (!dragActiveRef.current) {
+      onInteractionEnd();
+    }
+  };
+
+  const longPress = Gesture.LongPress()
+    .enabled(dragEnabled)
+    .minDuration(280)
+    .maxDistance(24)
+    .onTouchesDown(() => {
+      if (dragEnabled) {
+        runOnJS(onInteractionStart)();
       }
-      style={[
-        styles.cell,
-        { width: columnWidth, height: cellHeight },
-        selected && styles.cellSelected,
-        isDragSource && styles.cellDragSource,
-        isDropTarget && styles.cellDropTarget,
-        dragActive && !isDropTarget && !isDragSource && styles.cellDimmed,
-      ]}>
-      <Image source={{ uri: hero.uri }} style={styles.image} contentFit="cover" />
-      {isCarousel ? (
-        <View style={styles.carouselBadge}>
-          <Text style={styles.carouselText}>⧉ {slotPhotos.length}</Text>
-        </View>
-      ) : null}
-      {canDrag && !dragActive ? (
-        <View style={styles.dragHint} pointerEvents="none">
-          <Text style={styles.dragHintText}>Maintenir</Text>
-        </View>
-      ) : null}
-      {isDropTarget ? (
-        <View style={styles.dropOverlay} pointerEvents="none">
-          <Text style={styles.dropOverlayText}>
-            {isCarousel ? '+ Fin carrousel' : '↗ Carrousel'}
-          </Text>
-        </View>
-      ) : null}
-      {showOrder ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{slotIndex + 1}</Text>
-        </View>
-      ) : null}
-      {scoreDisplay !== 'hidden' ? (
-        <View style={styles.scoreBadge}>
-          <Text style={styles.scoreText}>{hero.scores.overall}/100</Text>
-        </View>
-      ) : null}
-      {selected ? <View style={styles.selectedOverlay} /> : null}
-    </Pressable>
+    })
+    .onStart(() => {
+      runOnJS(onDragStart)();
+    })
+    .onFinalize(() => {
+      runOnJS(onInteractionEndIfIdle)();
+    });
+
+  const pan = Gesture.Pan()
+    .enabled(dragEnabled)
+    .manualActivation(true)
+    .shouldCancelWhenOutside(false)
+    .onTouchesMove((_event, state) => {
+      if (panActive.value) {
+        state.activate();
+      } else {
+        state.fail();
+      }
+    })
+    .onUpdate((e) => {
+      translateX.value = e.translationX;
+      translateY.value = e.translationY;
+      runOnJS(onDragMove)(e.absoluteX, e.absoluteY);
+    })
+    .onEnd((e) => {
+      runOnJS(onDragEnd)(e.absoluteX, e.absoluteY);
+    })
+    .onFinalize((_e, success) => {
+      runOnJS(onInteractionEnd)();
+      if (!success && panActive.value) {
+        runOnJS(onDragCancel)();
+      }
+    });
+
+  const tap = Gesture.Tap().maxDuration(250).onEnd(() => {
+    runOnJS(handleTap)();
+  });
+
+  const gesture = Gesture.Exclusive(Gesture.Simultaneous(longPress, pan), tap);
+
+  const a11yLabel = isCarousel
+    ? `Carrousel ${slotIndex + 1}, ${slotPhotos.length} photos`
+    : `Publication ${slotIndex + 1}`;
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+        accessibilityHint={
+          dragEnabled
+            ? 'Appui court pour le détail. Maintenir pour déplacer ou fusionner en carrousel.'
+            : 'Appui pour le détail'
+        }
+        onLayout={(e) => {
+          const { x, y, width, height } = e.nativeEvent.layout;
+          onLayoutCell({ x, y, width, height });
+        }}
+        style={[
+          styles.cell,
+          { width: columnWidth, height: cellHeight },
+          selected && styles.cellSelected,
+          isDragging && styles.cellDragging,
+          gridDragging && !isDragging && !isHoverTarget && styles.cellDimmed,
+          isHoverTarget && styles.cellHover,
+          reorderHover && styles.cellReorderTarget,
+          mergeHover && styles.cellMergeTarget,
+        ]}>
+        <Image
+          source={{ uri: hero.uri }}
+          style={[styles.image, isDragging && styles.imageHidden]}
+          contentFit="cover"
+        />
+        {isCarousel ? (
+          <View style={styles.carouselBadge} pointerEvents="none">
+            <Text style={styles.carouselText}>⧉ {slotPhotos.length}</Text>
+          </View>
+        ) : null}
+        {mergeHover ? (
+          <View style={styles.dropOverlay} pointerEvents="none">
+            <Text style={styles.dropOverlayText}>
+              {isCarousel ? '+ Fin carrousel' : '↗ Carrousel'}
+            </Text>
+          </View>
+        ) : null}
+        {reorderHover ? (
+          <View style={styles.reorderOverlay} pointerEvents="none">
+            <Text style={styles.reorderOverlayText}>↕ Déplacer ici</Text>
+          </View>
+        ) : null}
+        {showOrder ? (
+          <View style={styles.badge} pointerEvents="none">
+            <Text style={styles.badgeText}>{slotIndex + 1}</Text>
+          </View>
+        ) : null}
+        {scoreDisplay !== 'hidden' ? (
+          <View style={styles.scoreBadge} pointerEvents="none">
+            <Text style={styles.scoreText}>{hero.scores.overall}/100</Text>
+          </View>
+        ) : null}
+        {selected ? <View style={styles.selectedOverlay} pointerEvents="none" /> : null}
+      </View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { width: '100%' },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: GAP,
+    position: 'relative',
   },
   cell: {
     backgroundColor: theme.bg.elevated,
@@ -236,20 +819,46 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: theme.accent.primary,
   },
-  cellDragSource: {
+  cellDragging: {
+    opacity: 0.28,
     borderWidth: 2,
-    borderColor: theme.accent.secondary,
-    opacity: 0.92,
-  },
-  cellDropTarget: {
-    borderWidth: 2,
-    borderColor: theme.accent.primary,
     borderStyle: 'dashed',
+    borderColor: theme.accent.secondary,
   },
   cellDimmed: {
-    opacity: 0.55,
+    opacity: 0.5,
+  },
+  cellHover: {
+    opacity: 0.95,
+  },
+  cellReorderTarget: {
+    borderWidth: 2,
+    borderColor: theme.accent.primary,
+  },
+  cellMergeTarget: {
+    borderWidth: 2,
+    borderColor: theme.accent.secondary,
+    borderStyle: 'dashed',
   },
   image: {
+    width: '100%',
+    height: '100%',
+  },
+  imageHidden: {
+    opacity: 0,
+  },
+  ghost: {
+    position: 'absolute',
+    zIndex: 100,
+    elevation: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  ghostImage: {
     width: '100%',
     height: '100%',
   },
@@ -281,23 +890,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: theme.text.primary,
   },
-  dragHint: {
-    position: 'absolute',
-    bottom: 28,
-    left: 6,
-    backgroundColor: 'rgba(10,10,10,0.65)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  dragHintText: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 9,
-    color: theme.text.muted,
-  },
   dropOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(201, 169, 110, 0.28)',
+    backgroundColor: 'rgba(201, 169, 110, 0.32)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -307,6 +902,18 @@ const styles = StyleSheet.create({
     color: theme.text.primary,
     textAlign: 'center',
     paddingHorizontal: 4,
+  },
+  reorderOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(201, 169, 110, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reorderOverlayText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    color: theme.accent.primary,
+    textAlign: 'center',
   },
   scoreBadge: {
     position: 'absolute',
@@ -327,5 +934,77 @@ const styles = StyleSheet.create({
   selectedOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(201, 169, 110, 0.22)',
+  },
+  excludedSection: {
+    marginTop: 20,
+    gap: 8,
+  },
+  excludedTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: theme.text.secondary,
+  },
+  excludedHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    color: theme.text.muted,
+  },
+  excludedGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GAP,
+  },
+  excludedCell: {
+    gap: 6,
+  },
+  excludedImageWrap: {
+    width: '100%',
+    backgroundColor: theme.bg.elevated,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  excludedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(8, 8, 8, 0.62)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+    gap: 4,
+  },
+  excludedStripe: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.12,
+    borderWidth: 1,
+    borderColor: theme.text.primary,
+    borderStyle: 'dashed',
+  },
+  excludedLabel: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 12,
+    color: theme.text.primary,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  excludedReason: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 10,
+    lineHeight: 14,
+    color: theme.text.secondary,
+    textAlign: 'center',
+  },
+  authorizeBtn: {
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: theme.accent.primary,
+    backgroundColor: 'rgba(201, 169, 110, 0.12)',
+  },
+  authorizeBtnText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    color: theme.accent.primary,
   },
 });

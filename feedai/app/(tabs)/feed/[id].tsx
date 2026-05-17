@@ -1,14 +1,23 @@
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { FeedGrid } from '@/components/feed/FeedGrid';
+import { RenameFeedModal } from '@/components/feed/RenameFeedModal';
 import { FeedVariantTab } from '@/components/feed/FeedVariant';
 import { PhotoViewerModal } from '@/components/feed/PhotoViewerModal';
 import { SwapModal } from '@/components/feed/SwapModal';
 import { Button } from '@/components/ui/Button';
-import { DEFAULT_CAPTION_TONE, type CaptionTone } from '@/constants/captions';
+import {
+  CAPTION_CATEGORIES,
+  CAPTION_TONES,
+  DEFAULT_CAPTION_CATEGORY,
+  DEFAULT_CAPTION_TONE,
+  type CaptionCategory,
+  type CaptionTone,
+} from '@/constants/captions';
 import { DEFAULT_HASHTAG_MODE, type HashtagMode } from '@/constants/hashtags';
 import { getStyleById } from '@/constants/styles';
 import {
@@ -17,34 +26,67 @@ import {
 } from '@/lib/caption-batch';
 import { getArtisticDirectionForStyle } from '@/lib/style-direction';
 import { theme } from '@/constants/theme';
+import { getExcludedFeedPhotos } from '@/lib/feed-excluded';
+import { getFeedDisplayName } from '@/lib/feed-display-name';
+import { cleanupPublishPlanHero, clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
 import { FEED_VARIANT_LABELS, getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
 import { useFeedStore } from '@/stores/feedStore';
+import { PHOTO_LIMIT } from '@/stores/photoStore';
 import { usePublishStore } from '@/stores/publishStore';
 
 export default function FeedDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, added } = useLocalSearchParams<{ id: string; added?: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const feed = useFeedStore((s) => s.getFeed(id ?? ''));
+  const feeds = useFeedStore((s) => s.feeds);
+  const renameFeed = useFeedStore((s) => s.renameFeed);
   const setActiveVariant = useFeedStore((s) => s.setActiveVariant);
   const swapPhotos = useFeedStore((s) => s.swapPhotos);
   const mergeSlotsIntoCarousel = useFeedStore((s) => s.mergeSlotsIntoCarousel);
+  const reorderSlots = useFeedStore((s) => s.reorderSlots);
   const updatePhoto = useFeedStore((s) => s.updatePhoto);
   const removeFeed = useFeedStore((s) => s.removeFeed);
   const removePhotoFromFeed = useFeedStore((s) => s.removePhotoFromFeed);
-  const clearPlanForFeed = usePublishStore((s) => s.clearPlanForFeed);
+  const authorizePhotoInFeed = useFeedStore((s) => s.authorizePhotoInFeed);
   const removePhotoFromPlan = usePublishStore((s) => s.removePhotoFromPlan);
 
   const [swapSourceId, setSwapSourceId] = useState<string | null>(null);
-  const [carouselDragSourceSlotIndex, setCarouselDragSourceSlotIndex] = useState<number | null>(
-    null,
-  );
+  const [gridDragActive, setGridDragActive] = useState(false);
+  const [gridInteracting, setGridInteracting] = useState(false);
+  const hasHydrated = useFeedStore((s) => s._hasHydrated);
   const [viewer, setViewer] = useState<{ slotIndex: number; photoIndex: number } | null>(null);
+  const [excludedViewerId, setExcludedViewerId] = useState<string | null>(null);
   const [captionTone, setCaptionTone] = useState<CaptionTone>(DEFAULT_CAPTION_TONE);
+  const [captionCategory, setCaptionCategory] = useState<CaptionCategory>(DEFAULT_CAPTION_CATEGORY);
   const [hashtagMode, setHashtagMode] = useState<HashtagMode>(DEFAULT_HASHTAG_MODE);
   const [batchCaptionsLoading, setBatchCaptionsLoading] = useState(false);
   const [batchCaptionProgress, setBatchCaptionProgress] = useState<string | null>(null);
+  const [renameVisible, setRenameVisible] = useState(false);
+  const addedToastShown = useRef(false);
+
+  const feedListIndex = feed ? feeds.findIndex((f) => f.id === feed.id) : -1;
+  const feedDisplayName = feed
+    ? getFeedDisplayName(feed, feedListIndex >= 0 ? feeds.length - feedListIndex : undefined)
+    : 'Mon feed';
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: feedDisplayName });
+  }, [navigation, feedDisplayName]);
 
   const variant = feed?.variants[feed.activeVariantIndex];
+  const canAddPhotos = (feed?.photos.length ?? 0) < PHOTO_LIMIT;
+
+  useEffect(() => {
+    if (!added || addedToastShown.current) return;
+    const n = Number.parseInt(String(added), 10);
+    if (!Number.isFinite(n) || n < 1) return;
+    addedToastShown.current = true;
+    Alert.alert(
+      'Photos ajoutées',
+      `${n} photo${n > 1 ? 's' : ''} intégrée${n > 1 ? 's' : ''} au feed. La grille a été recalculée.`,
+    );
+  }, [added]);
 
   const slots = useMemo(
     () => (feed && variant ? getVariantSlots(variant, feed.photos) : []),
@@ -62,10 +104,57 @@ export default function FeedDetailScreen() {
     [feed?.photos, swapSourceId],
   );
 
-  const swapCandidates = useMemo(
-    () => feed?.photos.filter((p) => p.id !== swapSourceId) ?? [],
-    [feed?.photos, swapSourceId],
+  const swapCandidates = useMemo(() => {
+    if (!feed) return [];
+    const activeIds = new Set(
+      slots.flatMap((s) => s.photoIds),
+    );
+    return feed.photos.filter((p) => p.id !== swapSourceId && activeIds.has(p.id));
+  }, [feed?.photos, swapSourceId, slots]);
+
+  const excludedCount = useMemo(
+    () => (feed ? getExcludedFeedPhotos(feed.photos).length : 0),
+    [feed?.photos],
   );
+
+  const excludedViewerPhoto = useMemo(
+    () => feed?.photos.find((p) => p.id === excludedViewerId) ?? null,
+    [feed?.photos, excludedViewerId],
+  );
+
+  const viewerSlot = viewer !== null ? slots[viewer.slotIndex] : undefined;
+  const viewerPhotos = useMemo(
+    () => (feed && viewerSlot ? getPhotosForSlot(feed.photos, viewerSlot) : []),
+    [feed, viewerSlot],
+  );
+
+  const handleCaptionsGenerated = useCallback(
+    (photoIds: string[], caps: string[]) => {
+      if (!feed) return;
+      for (const pid of photoIds) {
+        updatePhoto(feed.id, pid, { captions: caps });
+      }
+    },
+    [feed, updatePhoto],
+  );
+
+  const handleHashtagsGenerated = useCallback(
+    (photoIds: string[], tags: string[], mode: HashtagMode) => {
+      if (!feed) return;
+      for (const pid of photoIds) {
+        updatePhoto(feed.id, pid, { hashtags: tags, hashtagMode: mode });
+      }
+    },
+    [feed, updatePhoto],
+  );
+
+  if (!hasHydrated) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator color={theme.accent.primary} size="large" />
+      </View>
+    );
+  }
 
   if (!feed || !variant) {
     return (
@@ -86,18 +175,23 @@ export default function FeedDetailScreen() {
     setViewer({ slotIndex, photoIndex });
   };
 
+  const cancelSwap = () => {
+    setSwapSourceId(null);
+  };
+
   const openSwap = () => {
-    setCarouselDragSourceSlotIndex(null);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
       'Échanger deux photos',
       'Choisis la première photo à déplacer, puis la seconde.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Continuer', onPress: () => setSwapSourceId('__pick__') },
+      ],
     );
-    setSwapSourceId('__pick__');
   };
 
-  const onSlotPressForSwap = (_slotIndex: number, heroPhotoId: string) => {
-    if (carouselDragSourceSlotIndex !== null) return;
+  const onSlotPress = (slotIndex: number, heroPhotoId: string) => {
     if (swapSourceId === '__pick__') {
       setSwapSourceId(heroPhotoId);
       return;
@@ -106,23 +200,68 @@ export default function FeedDetailScreen() {
       handleSwap(heroPhotoId);
       return;
     }
-    openViewer(_slotIndex, heroPhotoId);
+    openViewer(slotIndex, heroPhotoId);
   };
 
-  const handleCarouselDragStart = (slotIndex: number) => {
-    if (swapSourceId) setSwapSourceId(null);
-    setCarouselDragSourceSlotIndex(slotIndex);
-  };
-
-  const handleCarouselDrop = (targetSlotIndex: number) => {
-    if (carouselDragSourceSlotIndex === null) return;
-    const err = mergeSlotsIntoCarousel(feed.id, carouselDragSourceSlotIndex, targetSlotIndex);
+  const handleCarouselMerge = (sourceSlotIndex: number, targetSlotIndex: number) => {
+    const absorbedHeroId = slots[sourceSlotIndex]?.photoIds[0];
+    const err = mergeSlotsIntoCarousel(feed.id, sourceSlotIndex, targetSlotIndex);
     if (err) {
       Alert.alert('Carrousel', err);
       return;
     }
+    if (absorbedHeroId) {
+      void cleanupPublishPlanHero(
+        feed.id,
+        absorbedHeroId,
+        usePublishStore.getState().getPlan,
+        usePublishStore.getState().removePhotoFromPlan,
+      );
+    }
+  };
+
+  const handleReorderSlots = (fromSlotIndex: number, toSlotIndex: number) => {
+    reorderSlots(feed.id, fromSlotIndex, toSlotIndex);
+  };
+
+  const handleAuthorizeExcluded = (photoId: string) => {
+    const err = authorizePhotoInFeed(feed.id, photoId);
+    if (err) {
+      Alert.alert('Autorisation', err);
+      return;
+    }
+    setExcludedViewerId(null);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCarouselDragSourceSlotIndex(null);
+    Alert.alert('Photo autorisée', 'Elle a été ajoutée en fin de grille.');
+  };
+
+  const handleExcludedDropOnSlot = (
+    photoId: string,
+    targetSlotIndex: number,
+    merge: boolean,
+  ) => {
+    const err = authorizePhotoInFeed(feed.id, photoId);
+    if (err) {
+      Alert.alert('Autorisation', err);
+      return;
+    }
+    const fresh = useFeedStore.getState().getFeed(feed.id);
+    const freshVariant = fresh?.variants[fresh.activeVariantIndex];
+    if (!fresh || !freshVariant) return;
+    const freshSlots = getVariantSlots(freshVariant, fresh.photos);
+    const sourceIndex = freshSlots.findIndex((s) => s.photoIds.includes(photoId));
+    if (sourceIndex < 0) return;
+    if (sourceIndex === targetSlotIndex) return;
+    if (merge) {
+      handleCarouselMerge(sourceIndex, targetSlotIndex);
+    } else {
+      handleReorderSlots(sourceIndex, targetSlotIndex);
+    }
+  };
+
+  const openExcludedViewer = (photoId: string) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setExcludedViewerId(photoId);
   };
 
   const handleSwap = (targetPhotoId: string) => {
@@ -138,7 +277,15 @@ export default function FeedDetailScreen() {
       Alert.alert('Suppression', err);
       return;
     }
-    removePhotoFromPlan(feed.id, photoId);
+    const publishStore = usePublishStore.getState();
+    if (publishStore.getPlan(feed.id).schedules[photoId]) {
+      void cleanupPublishPlanHero(
+        feed.id,
+        photoId,
+        publishStore.getPlan,
+        publishStore.removePhotoFromPlan,
+      );
+    }
     setViewer(null);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
@@ -159,6 +306,7 @@ export default function FeedDetailScreen() {
         styleName: style.name,
         artisticDirection: getArtisticDirectionForStyle(feed.styleId),
         tone: captionTone,
+        captionCategory,
         hashtagMode,
         onProgress: (p) => setBatchCaptionProgress(`${p.done} / ${p.total}`),
       });
@@ -198,8 +346,13 @@ export default function FeedDetailScreen() {
           text: 'Supprimer',
           style: 'destructive',
           onPress: () => {
+            const publishStore = usePublishStore.getState();
+            void clearPublishPlanForFeed(
+              feed.id,
+              publishStore.getPlan,
+              publishStore.clearPlanForFeed,
+            );
             removeFeed(feed.id);
-            clearPlanForFeed(feed.id);
             router.replace('/(tabs)/profile');
           },
         },
@@ -209,10 +362,21 @@ export default function FeedDetailScreen() {
 
   return (
     <>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-        <Text style={styles.kicker}>
-          {style?.emoji} {style?.name ?? feed.styleId}
-        </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        scrollEnabled={!gridDragActive && !gridInteracting}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled>
+        <View style={styles.titleRow}>
+          <Text style={styles.kicker}>
+            {style?.emoji} {feedDisplayName}
+          </Text>
+          <Pressable onPress={() => setRenameVisible(true)} hitSlop={8}>
+            <Text style={styles.renameLink}>Renommer</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.styleMeta}>{style?.name ?? feed.styleId}</Text>
         <Text style={styles.hint}>
           Grille 4:5 Instagram · carrousels rafale / GPS · disposition éditoriale ·{' '}
           {carouselCount > 0 ? `${carouselCount} carrousel(s)` : 'posts uniques'}
@@ -233,42 +397,65 @@ export default function FeedDetailScreen() {
         </View>
 
         <Text style={styles.gridHint}>
-          {carouselDragSourceSlotIndex !== null
-            ? 'Glisse-déposer : appuie sur une case en surbrillance (↗ carrousel ou + fin). Annuler = réappuie sur la photo source.'
-            : swapSourceId === '__pick__'
-              ? 'Échange : choisis la 1ʳᵉ photo à déplacer.'
-              : swapSourceId
-                ? 'Échange : choisis la 2ᵉ photo (emplacement cible).'
-                : 'Maintenir une photo seule pour glisser · appui court = légendes & analyse détaillée.'}
+          {swapSourceId === '__pick__'
+            ? 'Échange : choisis la 1ʳᵉ photo à déplacer.'
+            : swapSourceId
+              ? 'Échange : choisis la 2ᵉ photo (emplacement cible).'
+              : 'Maintenir puis glisser pour déplacer · centre = carrousel · bords = réordonner · photos exclues en bas : glisser vers la grille.'}
         </Text>
 
         <FeedGrid
           photos={feed.photos}
           variant={variant}
           showOrder
-          onSlotPress={onSlotPressForSwap}
+          onSlotPress={onSlotPress}
           selectedPhotoId={swapSourceId && swapSourceId !== '__pick__' ? swapSourceId : null}
-          carouselDragSourceSlotIndex={carouselDragSourceSlotIndex}
-          onCarouselDragStart={handleCarouselDragStart}
-          onCarouselDrop={handleCarouselDrop}
-          onCarouselDragCancel={() => setCarouselDragSourceSlotIndex(null)}
+          onReorderSlots={handleReorderSlots}
+          onCarouselMerge={handleCarouselMerge}
+          onDragActiveChange={setGridDragActive}
+          onGridInteractionChange={setGridInteracting}
+          onAuthorizeExcluded={handleAuthorizeExcluded}
+          onExcludedDropOnSlot={handleExcludedDropOnSlot}
+          onExcludedPress={(photoId) => {
+            setViewer(null);
+            openExcludedViewer(photoId);
+          }}
         />
+
+        {swapSourceId ? (
+          <Button title="Annuler l’échange" variant="ghost" onPress={cancelSwap} />
+        ) : null}
 
         <Text style={styles.insightsHint}>
           {slots.length} publication{slots.length > 1 ? 's' : ''}
-          {carouselCount > 0 ? ` · ${carouselCount} carrousel${carouselCount > 1 ? 's' : ''}` : ''} — analyse détaillée sur chaque photo.
+          {carouselCount > 0 ? ` · ${carouselCount} carrousel${carouselCount > 1 ? 's' : ''}` : ''}
+          {excludedCount > 0
+            ? ` · ${excludedCount} exclue${excludedCount > 1 ? 's' : ''} en fin de grille`
+            : ''}{' '}
+          — analyse détaillée sur chaque photo.
         </Text>
 
         <View style={styles.captionBatchBlock}>
           <Text style={styles.captionBatchTitle}>Légendes Instagram</Text>
-          <Text style={styles.captionBatchSubtitle}>Ton de légende</Text>
+          <Text style={styles.captionBatchSubtitle}>Voix</Text>
           <View style={styles.captionToneRow}>
-            {(['short', 'mood', 'story'] as const).map((t) => (
+            {CAPTION_CATEGORIES.map((c) => (
               <Button
-                key={t}
-                title={t === 'short' ? 'Courte' : t === 'mood' ? 'Mood' : 'Story'}
-                variant={captionTone === t ? 'primary' : 'ghost'}
-                onPress={() => setCaptionTone(t)}
+                key={c.id}
+                title={c.label}
+                variant={captionCategory === c.id ? 'primary' : 'ghost'}
+                onPress={() => setCaptionCategory(c.id)}
+              />
+            ))}
+          </View>
+          <Text style={styles.captionBatchSubtitle}>Format</Text>
+          <View style={styles.captionToneRow}>
+            {CAPTION_TONES.map((t) => (
+              <Button
+                key={t.id}
+                title={t.label}
+                variant={captionTone === t.id ? 'primary' : 'ghost'}
+                onPress={() => setCaptionTone(t.id)}
               />
             ))}
           </View>
@@ -301,9 +488,18 @@ export default function FeedDetailScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Button title="Échanger deux photos" variant="ghost" onPress={openSwap} />
           <Button
-            title="Publier sur Instagram"
+            title={
+              canAddPhotos
+                ? 'Ajouter des photos'
+                : `Limite atteinte (${PHOTO_LIMIT} photos)`
+            }
+            onPress={() => router.push(`/(tabs)/feed/add-photos?id=${feed.id}`)}
+            disabled={!canAddPhotos}
+          />
+          <Button title="Échanger deux photos (liste)" variant="ghost" onPress={openSwap} />
+          <Button
+            title="Guide publication Instagram"
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
@@ -328,39 +524,60 @@ export default function FeedDetailScreen() {
         onSwap={handleSwap}
       />
 
-      {viewer && slots[viewer.slotIndex] ? (
+      {viewer && viewerSlot ? (
         <PhotoViewerModal
           visible
-          photos={getPhotosForSlot(feed.photos, slots[viewer.slotIndex])}
+          photos={viewerPhotos}
           initialIndex={viewer.photoIndex}
           styleId={feed.styleId}
           styleName={style?.name ?? feed.styleId}
           artisticDirection={getArtisticDirectionForStyle(feed.styleId)}
           slotLabel={
-            slots[viewer.slotIndex].kind === 'carousel'
-              ? `Carrousel · ${slots[viewer.slotIndex].photoIds.length} photos`
+            viewerSlot.kind === 'carousel'
+              ? `Carrousel · ${viewerSlot.photoIds.length} photos`
               : `Publication ${viewer.slotIndex + 1}`
           }
-          slotReason={slots[viewer.slotIndex].reason}
+          slotReason={viewerSlot.reason}
           slotIndex={viewer.slotIndex}
-          slotKind={slots[viewer.slotIndex].kind}
-          isCarousel={slots[viewer.slotIndex].kind === 'carousel'}
+          slotKind={viewerSlot.kind}
+          isCarousel={viewerSlot.kind === 'carousel'}
           initialHashtagMode={hashtagMode}
           onClose={() => setViewer(null)}
-          onCaptionsGenerated={(photoIds, caps) => {
-            for (const pid of photoIds) {
-              updatePhoto(feed.id, pid, { captions: caps });
-            }
-          }}
-          onHashtagsGenerated={(photoIds, tags, mode) => {
-            for (const pid of photoIds) {
-              updatePhoto(feed.id, pid, { hashtags: tags, hashtagMode: mode });
-            }
-          }}
+          onCaptionsGenerated={handleCaptionsGenerated}
+          onHashtagsGenerated={handleHashtagsGenerated}
           canDeleteFromFeed={feed.photos.length > 1}
           onDeleteFromFeed={handleDeletePhoto}
         />
       ) : null}
+
+      {excludedViewerPhoto ? (
+        <PhotoViewerModal
+          visible
+          photos={[excludedViewerPhoto]}
+          initialIndex={0}
+          styleId={feed.styleId}
+          styleName={style?.name ?? feed.styleId}
+          artisticDirection={getArtisticDirectionForStyle(feed.styleId)}
+          slotLabel="Photo exclue · style appliqué"
+          slotReason={excludedViewerPhoto.scores.reason}
+          slotIndex={slots.length}
+          slotKind="single"
+          isCarousel={false}
+          initialHashtagMode={hashtagMode}
+          onClose={() => setExcludedViewerId(null)}
+          onCaptionsGenerated={handleCaptionsGenerated}
+          onHashtagsGenerated={handleHashtagsGenerated}
+          canDeleteFromFeed={feed.photos.length > 1}
+          onDeleteFromFeed={handleDeletePhoto}
+        />
+      ) : null}
+
+      <RenameFeedModal
+        visible={renameVisible}
+        initialName={feed.name ?? ''}
+        onSave={(name) => renameFeed(feed.id, name)}
+        onClose={() => setRenameVisible(false)}
+      />
     </>
   );
 }
@@ -375,10 +592,28 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingBottom: 40,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   kicker: {
+    flex: 1,
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 14,
     color: theme.accent.primary,
+  },
+  renameLink: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: theme.accent.secondary,
+  },
+  styleMeta: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: theme.text.muted,
+    marginTop: -10,
   },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',

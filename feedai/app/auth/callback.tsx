@@ -20,7 +20,9 @@ export default function AuthCallbackScreen() {
         const hasToken = typeof params.access_token === 'string';
 
         if (initial && (initial.includes('access_token') || initial.includes('code='))) {
-          await completeAuthSessionFromUrl(initial);
+          await completeAuthSessionFromUrl(initial, {
+            allowTokenSession: initial.includes('access_token'),
+          });
         } else if (hasCode || hasToken) {
           const query = new URLSearchParams();
           Object.entries(params).forEach(([k, v]) => {

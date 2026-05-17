@@ -24,5 +24,11 @@ class AnalyzedPhoto(BaseModel):
     graded_image_base64: Optional[str] = None
 
 
+class AnalyzePhotoError(BaseModel):
+    photo_id: str
+    detail: str
+
+
 class AnalyzeResponse(BaseModel):
     photos: List[AnalyzedPhoto]
+    errors: List[AnalyzePhotoError] = Field(default_factory=list)

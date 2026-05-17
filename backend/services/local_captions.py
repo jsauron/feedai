@@ -174,6 +174,7 @@ def generate_local_captions(
     score_reason: str = "",
     image_bytes: bytes | None = None,
     tone: str = "mood",
+    caption_category: str = "ambiance",
 ) -> list[str]:
     _ = style_name  # ambiguïté via style_id / artistic_direction uniquement
     cat = (category or "lifestyle").lower()
@@ -203,4 +204,6 @@ def generate_local_captions(
     from services.caption_tone import apply_tone_to_captions
 
     picked = _pick_three(pool, seed)
-    return apply_tone_to_captions(picked, tone)
+    return apply_tone_to_captions(
+        picked, tone, category=cat, caption_category=caption_category
+    )

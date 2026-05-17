@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
+from services.style_migration import resolve_style_id
 from services.style_presets import StylePreset
 
 # Profils métier
@@ -49,17 +50,12 @@ _PROFILES: dict[str, dict[str, float]] = {
 _STYLE_TO_PROFILE: dict[str, str] = {
     "editorial_bw": "documentary_bw",
     "minimal_parisian": "luxury_lifestyle",
-    "fashion_editorial": "fashion_campaign",
     "soft_luxury": "luxury_lifestyle",
     "natural_editorial": "editorial_magazine",
     "cinematic": "fashion_campaign",
-    "cinematic_warm": "celebrity_social",
-    "teal_orange": "fashion_campaign",
     "summer_europe": "celebrity_social",
-    "clean_girl": "celebrity_social",
     "sport_minimal": "fashion_campaign",
     "moody": "editorial_magazine",
-    "warm_vintage": "luxury_lifestyle",
     "retro_instant": "luxury_lifestyle",
 }
 
@@ -84,8 +80,9 @@ def resolve_director_profile(
         if pattern.search(direction):
             return profile
 
-    if style_id in _STYLE_TO_PROFILE:
-        return _STYLE_TO_PROFILE[style_id]
+    resolved = resolve_style_id(style_id)
+    if resolved in _STYLE_TO_PROFILE:
+        return _STYLE_TO_PROFILE[resolved]
 
     cat = (category or "").lower()
     if cat in ("portrait", "selfie"):

@@ -7,7 +7,7 @@ from typing import Iterable
 from models.feed import FeedPhotoInput, FeedSlot, FeedVariant
 from services.carousel_intelligence import refine_carousels_with_ai
 from services.feed_curator import curate_slots, filter_usable_photos
-from services.score_normalize import feed_rhythm_bucket
+from services.score_normalize import FEED_RHYTHM_ORDER, feed_rhythm_bucket
 from services.photo_clustering import cluster_photos
 
 
@@ -57,9 +57,9 @@ def _order_slots_chronological(slots: list[FeedSlot], by_id: dict[str, FeedPhoto
 
 
 def _order_slots_visual_rhythm(slots: list[FeedSlot], by_id: dict[str, FeedPhotoInput]) -> list[FeedSlot]:
-    """Entrelacs portrait / paysage / lifestyle — sans tri par score."""
+    """Entrelacs portrait / selfie / animal / paysage — sans tri par score."""
     buckets: dict[str, list[FeedSlot]] = {}
-    order = ["portrait", "landscape", "lifestyle"]
+    order = list(FEED_RHYTHM_ORDER)
     for slot in slots:
         cat = _slot_hero_rhythm_bucket(slot, by_id)
         if cat not in buckets:
@@ -85,7 +85,12 @@ def _variant_from_slots(slots: list[FeedSlot]) -> FeedVariant:
     return FeedVariant(id=str(uuid.uuid4()), photo_ids=flat, slots=slots)
 
 
-async def generate_variants(photos: Iterable[FeedPhotoInput]) -> list[FeedVariant]:
+async def generate_variants(
+    photos: Iterable[FeedPhotoInput],
+    *,
+    style_id: str = "natural_editorial",
+    artistic_direction: str = "",
+) -> list[FeedVariant]:
     items = filter_usable_photos(photos)
     if not items:
         return []
@@ -98,7 +103,12 @@ async def generate_variants(photos: Iterable[FeedPhotoInput]) -> list[FeedVarian
         else heuristic_slots
     )
 
-    curated = await curate_slots(base_slots, by_id)
+    curated = await curate_slots(
+        base_slots,
+        by_id,
+        style_id=style_id,
+        artistic_direction=artistic_direction,
+    )
 
     chronological = _order_slots_chronological(base_slots, by_id)
     rhythm_mix = _order_slots_visual_rhythm(base_slots, by_id)

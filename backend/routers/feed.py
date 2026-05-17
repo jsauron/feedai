@@ -18,5 +18,9 @@ async def generate_feed(
 ) -> GenerateFeedResponse:
     if not body.photos:
         raise HTTPException(status_code=400, detail="Aucune photo fournie.")
-    variants = await generate_variants(body.photos)
+    variants = await generate_variants(
+        body.photos,
+        style_id=body.style_id,
+        artistic_direction=body.artistic_direction,
+    )
     return GenerateFeedResponse(variants=variants)

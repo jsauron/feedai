@@ -8,7 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 
 from deps.auth import require_api_user
-from models.photo import AnalyzeResponse, AnalyzedPhoto, PhotoScores
+from models.photo import AnalyzePhotoError, AnalyzeResponse, AnalyzedPhoto, PhotoScores
 from services.color_grading import apply_color_grading, score_image
 from services.style_directions import resolve_artistic_direction
 from services.image_validation import clamp_text, validate_image_bytes
@@ -70,15 +70,24 @@ async def analyze_photos(
         raise HTTPException(status_code=429, detail=str(exc)) from exc
 
     analyzed: list[AnalyzedPhoto] = []
+    errors: list[AnalyzePhotoError] = []
+
     for index, (upload, photo_id) in enumerate(zip(photos, ids)):
         if not _is_image_upload(upload):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Fichier non-image: {upload.filename} ({upload.content_type})",
+            errors.append(
+                AnalyzePhotoError(
+                    photo_id=photo_id,
+                    detail=f"Fichier non-image: {upload.filename}",
+                )
             )
+            continue
 
         raw = await upload.read()
-        raw = validate_image_bytes(raw, max_bytes=12 * 1024 * 1024)
+        try:
+            raw = validate_image_bytes(raw, max_bytes=12 * 1024 * 1024)
+        except HTTPException as exc:
+            errors.append(AnalyzePhotoError(photo_id=photo_id, detail=str(exc.detail)))
+            continue
 
         try:
             from services.mono_selection import analyze_image_traits
@@ -95,14 +104,18 @@ async def analyze_photos(
             scores_dict = await score_image(graded_bytes, index, style_id, artistic_direction)
             scores = PhotoScores(**normalize_scores(scores_dict))
             graded_b64 = base64.b64encode(graded_bytes).decode("ascii")
-        except HTTPException:
-            raise
+        except HTTPException as exc:
+            errors.append(AnalyzePhotoError(photo_id=photo_id, detail=str(exc.detail)))
+            continue
         except Exception:
             logger.exception("analyze failed for photo %s", photo_id)
-            raise HTTPException(
-                status_code=500,
-                detail=f"Erreur lors de l’analyse de la photo {index + 1}. Réessaie.",
-            ) from None
+            errors.append(
+                AnalyzePhotoError(
+                    photo_id=photo_id,
+                    detail=f"Erreur lors de l’analyse de la photo {index + 1}.",
+                )
+            )
+            continue
 
         analyzed.append(
             AnalyzedPhoto(
@@ -112,7 +125,13 @@ async def analyze_photos(
             )
         )
 
-    return AnalyzeResponse(photos=analyzed)
+    if not analyzed and errors:
+        raise HTTPException(
+            status_code=422,
+            detail="Aucune photo exploitable dans ce lot. Vérifie format, taille et contenu.",
+        )
+
+    return AnalyzeResponse(photos=analyzed, errors=errors)
 
 
 @router.post("/api/preview-grade")

@@ -55,7 +55,7 @@ CAPTION_SYSTEM_PROMPT = """Tu écris comme la personne qui POSTE la photo sur In
 
 3 légendes en français, prêtes à coller sous la photo :
 - Ton : naturel, sobre, premium ; 1re personne ou observation courte OK
-- Max 110 caractères ; 0 à 1 emoji discret (optionnel)
+- Max 110 caractères ; sur les 3 légendes : 1 ou 2 peuvent avoir un emoji discret en fin (pas les 3)
 - Pas de hashtags dans la légende (bloc hashtags séparé dans l’app)
 - Jamais : retouche visage/corps/IA/FaceTune
 
@@ -78,10 +78,12 @@ def build_caption_user_message(
     category: str,
     score_reason: str,
     tone: str = "mood",
+    caption_category: str = "ambiance",
     slot_index: int | None = None,
     slot_kind: str = "",
 ) -> str:
-    from services.caption_tone import normalize_tone, tone_user_hint
+    from services.caption_category import category_user_hint, normalize_category
+    from services.caption_tone import tone_user_hint
 
     direction = (artistic_direction or "").strip()
     mood = ""
@@ -95,10 +97,13 @@ def build_caption_user_message(
         elif slot_kind == "carousel":
             slot_hint = "Carrousel Instagram : une seule légende pour toutes les images du swipe. "
 
+    voice = category_user_hint(normalize_category(caption_category))
+
     return (
         f"Tu viens de poster une photo {category} (ambiance visuelle : {style_name}). "
         f"{f'Humeur / lumière : {mood}. ' if mood else ''}"
         f"{slot_hint}"
+        f"{voice} "
         f"{tone_user_hint(tone)} "
         "Écris 3 légendes comme un vrai post Instagram — pas un texte sur la stratégie du compte."
     )
@@ -122,10 +127,19 @@ JSON :
 ordered_slot_keys : liste des index de slot (0..n-1) dans le nouvel ordre."""
 
 
-def build_curate_user_payload(slots_summary: list[dict]) -> str:
+def build_curate_user_payload(
+    slots_summary: list[dict],
+    *,
+    style_id: str = "natural_editorial",
+    artistic_direction: str = "",
+) -> str:
     import json
 
+    style_line = f"Style feed : {style_id}."
+    if artistic_direction.strip():
+        style_line += f" Direction : {artistic_direction.strip()[:200]}."
     return (
+        f"{style_line}\n"
         "Réordonne ces slots pour une grille 3 colonnes — standard agence talent :\n"
         + json.dumps(slots_summary, ensure_ascii=False)
     )

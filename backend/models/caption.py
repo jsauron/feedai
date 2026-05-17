@@ -1,8 +1,9 @@
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 CaptionTone = Literal["short", "mood", "story"]
+CaptionCategory = Literal["minimal", "ambiance", "poetic", "decale", "travel", "intimate"]
 
 
 class CaptionRequest(BaseModel):
@@ -12,7 +13,8 @@ class CaptionRequest(BaseModel):
     category: str = "lifestyle"
     score_reason: str = ""
     tone: CaptionTone = "mood"
-    slot_index: int | None = Field(default=None, ge=0, le=200)
+    caption_category: CaptionCategory = "ambiance"
+    slot_index: Optional[int] = Field(default=None, ge=0, le=200)
     slot_kind: str = ""
 
 

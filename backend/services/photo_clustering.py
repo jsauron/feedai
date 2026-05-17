@@ -10,6 +10,8 @@ INSTAGRAM_CAROUSEL_MAX = 10
 
 # Fenêtres temporelles (ms) — carrousels = quasi-même prise ou même lieu, pas « même vibe »
 BURST_MS = 15_000  # rafale / burst (quasi identiques)
+# Série galerie sans EXIF/GPS : évite un carrousel géant sur 20+ imports consécutifs
+IMPORT_ONLY_MAX_CHAIN = 8
 SAME_MOMENT_MS = 3 * 60_000  # même instant au même endroit
 SAME_SESSION_MS = 25 * 60_000  # même point GPS, session courte
 SAME_PLACE_DAY_MS = 4 * 60 * 60_000  # même spot le même jour (ex. monument, café)
@@ -61,12 +63,31 @@ def _same_place(a: FeedPhotoInput, b: FeedPhotoInput, max_m: float) -> bool:
 
 
 def _effective_taken_at(photo: FeedPhotoInput) -> Optional[int]:
-    """Horodatage réel ou synthétique (import consécutif) pour les rafales galerie."""
+    """Horodatage EXIF réel uniquement — pas de delta synthétique via import_index."""
     if photo.taken_at is not None:
         return photo.taken_at
-    if photo.import_index is not None:
-        return int(photo.import_index) * BURST_MS
     return None
+
+
+def _is_import_only_photo(photo: FeedPhotoInput) -> bool:
+    return photo.taken_at is None and (
+        photo.latitude is None or photo.longitude is None
+    )
+
+
+def _split_import_only_groups(groups: list[list[FeedPhotoInput]]) -> list[list[FeedPhotoInput]]:
+    out: list[list[FeedPhotoInput]] = []
+    for group in groups:
+        if len(group) <= IMPORT_ONLY_MAX_CHAIN or not all(_is_import_only_photo(p) for p in group):
+            out.append(group)
+            continue
+        ordered = sorted(
+            group,
+            key=lambda p: p.import_index if p.import_index is not None else 10**9,
+        )
+        for i in range(0, len(ordered), IMPORT_ONLY_MAX_CHAIN):
+            out.append(ordered[i : i + IMPORT_ONLY_MAX_CHAIN])
+    return out
 
 
 def _time_delta_ms(a: FeedPhotoInput, b: FeedPhotoInput) -> Optional[int]:
@@ -107,9 +128,11 @@ def _link_reason(
     venue = _same_place(a, b, LOCATION_SAME_VENUE_M)
 
     if dt is not None:
-        # Rafale / quasi même photo
-        if dt <= BURST_MS:
+        # Rafale : même lieu GPS ou sélection galerie consécutive (pas deux villes à 1 s d'écart)
+        if dt <= BURST_MS and (spot or venue):
             return "Rafale — prises quasi identiques"
+        if dt <= BURST_MS and _adjacent_in_import(a, b):
+            return "Rafale — sélection galerie"
         # Rafale + photos consécutives dans la sélection (Live Photo, multi-sélection)
         if dt <= SAME_MOMENT_MS and _adjacent_in_import(a, b):
             return "Rafale — sélection galerie"
@@ -220,7 +243,7 @@ def cluster_photos(photos: Iterable[FeedPhotoInput]) -> list[FeedSlot]:
         grouped.setdefault(root, []).append(photo)
 
     slots: list[FeedSlot] = []
-    for group in grouped.values():
+    for group in _split_import_only_groups(list(grouped.values())):
         for chunk in _split_carousel_chunks(group):
             slots.append(_build_slot(chunk))
 

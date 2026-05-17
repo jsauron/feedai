@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from services.style_migration import resolve_style_id
 from services.style_presets import DEFAULT_STYLE_ID
 
 
@@ -39,13 +40,6 @@ STYLE_SPLIT_TONES: dict[str, SplitToneProfile] = {
         highlight_amt=0.45,
         mid_sat=-0.06,
     ),
-    "clean_girl": SplitToneProfile(
-        highlight_r=0.02,
-        highlight_g=0.03,
-        highlight_b=0.02,
-        highlight_amt=0.35,
-        mid_sat=-0.04,
-    ),
     "sport_minimal": SplitToneProfile(
         shadow_b=0.03,
         shadow_amt=0.35,
@@ -74,16 +68,6 @@ STYLE_SPLIT_TONES: dict[str, SplitToneProfile] = {
         highlight_b=-0.03,
         highlight_amt=0.5,
         mid_sat=-0.05,
-    ),
-    "warm_vintage": SplitToneProfile(
-        shadow_r=0.03,
-        shadow_g=0.01,
-        shadow_b=-0.02,
-        shadow_amt=0.5,
-        highlight_r=0.05,
-        highlight_g=0.03,
-        highlight_amt=0.45,
-        mid_sat=-0.1,
     ),
     "retro_instant": SplitToneProfile(
         shadow_r=0.02,
@@ -114,14 +98,6 @@ STYLE_SPLIT_TONES: dict[str, SplitToneProfile] = {
         highlight_amt=0.3,
         mid_sat=-0.2,
     ),
-    "fashion_editorial": SplitToneProfile(
-        shadow_b=0.02,
-        shadow_amt=0.4,
-        highlight_r=0.02,
-        highlight_g=0.02,
-        highlight_amt=0.35,
-        mid_sat=-0.14,
-    ),
     "moody": SplitToneProfile(
         shadow_r=-0.02,
         shadow_g=0.01,
@@ -146,7 +122,8 @@ STYLE_SPLIT_TONES: dict[str, SplitToneProfile] = {
 
 
 def get_split_tone_profile(style_id: str) -> SplitToneProfile:
-    return STYLE_SPLIT_TONES.get(style_id, STYLE_SPLIT_TONES[DEFAULT_STYLE_ID])
+    resolved = resolve_style_id(style_id)
+    return STYLE_SPLIT_TONES.get(resolved, STYLE_SPLIT_TONES[DEFAULT_STYLE_ID])
 
 
 def apply_split_toning(arr: np.ndarray, style_id: str, strength: float = 1.0) -> np.ndarray:

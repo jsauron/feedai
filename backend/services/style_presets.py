@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict
 
+from services.style_migration import resolve_style_id
 
 @dataclass(frozen=True)
 class StylePreset:
@@ -27,32 +28,23 @@ class StylePreset:
 
 
 STYLE_PRESETS: Dict[str, StylePreset] = {
-    "soft_luxury": StylePreset(
-        brightness=0.05,
+    "natural_editorial": StylePreset(
+        brightness=0.02,
         contrast=0.1,
-        saturation=-0.15,
-        warmth=0.2,
-        highlights=-0.1,
-        shadows=0.05,
-        grain=0.02,
-    ),
-    "clean_girl": StylePreset(
-        brightness=0.1,
-        contrast=0.05,
-        saturation=-0.1,
-        warmth=0.1,
-        highlights=-0.05,
-        shadows=0.0,
-        grain=0.0,
-    ),
-    "sport_minimal": StylePreset(
-        brightness=0.0,
-        contrast=0.25,
-        saturation=0.15,
-        warmth=-0.05,
-        highlights=-0.15,
-        shadows=-0.1,
+        saturation=0.05,
+        warmth=0.05,
+        highlights=-0.08,
+        shadows=0.03,
         grain=0.01,
+    ),
+    "soft_luxury": StylePreset(
+        brightness=0.06,
+        contrast=0.12,
+        saturation=-0.18,
+        warmth=0.22,
+        highlights=-0.12,
+        shadows=0.06,
+        grain=0.025,
     ),
     "summer_europe": StylePreset(
         brightness=0.08,
@@ -61,6 +53,15 @@ STYLE_PRESETS: Dict[str, StylePreset] = {
         warmth=0.25,
         highlights=-0.05,
         shadows=0.1,
+        grain=0.01,
+    ),
+    "sport_minimal": StylePreset(
+        brightness=0.0,
+        contrast=0.25,
+        saturation=0.15,
+        warmth=-0.05,
+        highlights=-0.15,
+        shadows=-0.1,
         grain=0.01,
     ),
     "cinematic": StylePreset(
@@ -72,16 +73,6 @@ STYLE_PRESETS: Dict[str, StylePreset] = {
         shadows=-0.15,
         grain=0.03,
         teal_orange=True,
-    ),
-    "warm_vintage": StylePreset(
-        brightness=0.0,
-        contrast=-0.1,
-        saturation=-0.2,
-        warmth=0.3,
-        highlights=-0.1,
-        shadows=0.15,
-        grain=0.06,
-        fade=0.1,
     ),
     "retro_instant": StylePreset(
         brightness=0.08,
@@ -116,16 +107,6 @@ STYLE_PRESETS: Dict[str, StylePreset] = {
         monochrome=False,
         vignette=0.14,
     ),
-    "fashion_editorial": StylePreset(
-        brightness=0.04,
-        contrast=0.18,
-        saturation=-0.25,
-        warmth=0.05,
-        highlights=-0.12,
-        shadows=0.06,
-        grain=0.02,
-        vignette=0.06,
-    ),
     "moody": StylePreset(
         brightness=-0.15,
         contrast=0.3,
@@ -136,19 +117,11 @@ STYLE_PRESETS: Dict[str, StylePreset] = {
         grain=0.04,
         vignette=0.08,
     ),
-    "natural_editorial": StylePreset(
-        brightness=0.02,
-        contrast=0.1,
-        saturation=0.05,
-        warmth=0.05,
-        highlights=-0.08,
-        shadows=0.03,
-        grain=0.01,
-    ),
 }
 
 DEFAULT_STYLE_ID = "natural_editorial"
 
 
 def get_style_preset(style_id: str) -> StylePreset:
-    return STYLE_PRESETS.get(style_id, STYLE_PRESETS[DEFAULT_STYLE_ID])
+    resolved = resolve_style_id(style_id)
+    return STYLE_PRESETS.get(resolved, STYLE_PRESETS[DEFAULT_STYLE_ID])

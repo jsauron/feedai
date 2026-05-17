@@ -159,6 +159,9 @@ def _should_curate_with_ai() -> bool:
 async def curate_slots(
     slots: list[FeedSlot],
     by_id: dict[str, FeedPhotoInput],
+    *,
+    style_id: str = "natural_editorial",
+    artistic_direction: str = "",
 ) -> list[FeedSlot]:
     if not slots:
         return slots
@@ -190,7 +193,14 @@ async def curate_slots(
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": CURATE_FEED_SYSTEM_PROMPT},
-                {"role": "user", "content": build_curate_user_payload(summary)},
+                {
+                    "role": "user",
+                    "content": build_curate_user_payload(
+                        summary,
+                        style_id=style_id,
+                        artistic_direction=artistic_direction,
+                    ),
+                },
             ],
             max_tokens=800,
             temperature=0.25,

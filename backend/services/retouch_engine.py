@@ -26,6 +26,8 @@ from services.retouch_prompts import (
     RETOUCH_ADVISOR_SYSTEM_PROMPT,
     build_retouch_advisor_user_message,
 )
+from services.style_directions import resolve_artistic_direction
+from services.style_migration import resolve_style_id
 from services.style_presets import StylePreset, get_style_preset
 
 logger = logging.getLogger("feedai.retouch")
@@ -33,13 +35,13 @@ logger = logging.getLogger("feedai.retouch")
 _LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 
-def parse_direction_hints(artistic_direction: str) -> dict[str, Any]:
-    """Heuristiques autonomes à partir du texte utilisateur (sans OpenAI)."""
-    text = (artistic_direction or "").strip()
-    mono_intent = parse_mono_intent(text)
+def parse_direction_hints(user_artistic_direction: str) -> dict[str, Any]:
+    """Heuristiques à partir du brief utilisateur uniquement (pas le texte preset intégré)."""
+    text = (user_artistic_direction or "").strip()
     if not text:
         return {"force_monochrome": False, "force_all": False, "prefer_mix": False, "force_color": False}
 
+    mono_intent = parse_mono_intent(text)
     extra: dict[str, Any] = {
         "force_monochrome": mono_intent["force_all"],
         "force_all": mono_intent["force_all"],
@@ -305,15 +307,19 @@ def _build_style_preset(
     style_id: str,
     artistic_direction: str,
     category: str,
+    *,
+    user_artistic_direction: str = "",
 ) -> tuple[StylePreset, dict[str, float | str], float, bool]:
     """Preset + métadonnées (adaptation expo limitée, pas de conseiller IA)."""
+    style_id = resolve_style_id(style_id)
     traits = analyze_image_traits(image_bytes)
     grade_category = category if category and category != "lifestyle" else str(traits["category"])
 
-    hints = parse_direction_hints(artistic_direction)
+    preset_direction = artistic_direction or resolve_artistic_direction(style_id, "")
+    hints = parse_direction_hints(user_artistic_direction)
     preset = get_style_preset(style_id)
     preset = _merge_preset_with_hints(preset, hints)
-    preset = apply_art_direction(preset, style_id, artistic_direction, grade_category)
+    preset = apply_art_direction(preset, style_id, preset_direction, grade_category)
     preset = adapt_preset_for_image(
         preset, traits, category=grade_category, style_id=style_id
     )
@@ -321,8 +327,8 @@ def _build_style_preset(
     use_mono = should_apply_monochrome(
         image_bytes,
         style_id,
-        artistic_direction,
-        grade_category,
+        user_artistic_direction=user_artistic_direction,
+        category=grade_category,
         hints=hints,
     )
     strength = grade_strength_for_image(traits)
@@ -348,8 +354,17 @@ def apply_professional_retouch(
     from services.photo_grade_adaptation import apply_post_lut_exposure
     from services.skin_protection import apply_skin_tone_protection
 
+    style_id = resolve_style_id(style_id)
+    preset_direction = resolve_artistic_direction(style_id, "")
+    user_direction = (artistic_direction or "").strip()
+    if user_direction == preset_direction.strip():
+        user_direction = ""
     preset, traits, strength, use_mono = _build_style_preset(
-        image_bytes, style_id, artistic_direction, category
+        image_bytes,
+        style_id,
+        preset_direction,
+        category,
+        user_artistic_direction=user_direction,
     )
     amount = grade_blend_amount(grade_intensity, traits)
     seed = int(hashlib.sha256(image_bytes).hexdigest()[:8], 16)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from models.feed import FeedPhotoInput
 from models.photo import PhotoScores
 from services.photo_clustering import cluster_photos
@@ -134,3 +136,13 @@ def test_consecutive_import_without_exif_carousels():
     assert len(slots) == 1
     assert slots[0].kind == "carousel"
     assert len(slots[0].photo_ids) == 3
+
+
+def test_long_import_only_chain_splits():
+    """10 imports sans EXIF/GPS → plusieurs carrousels (max 8), pas un seul bloc."""
+    photos = [_photo(f"p{i}", import_index=i) for i in range(10)]
+    slots = cluster_photos(photos)
+    assert len(slots) == 2
+    assert all(s.kind == "carousel" for s in slots)
+    assert sum(len(s.photo_ids) for s in slots) == 10
+    assert max(len(s.photo_ids) for s in slots) == 8

@@ -7,6 +7,7 @@ import logging
 from openai import AsyncOpenAI
 
 from services.ai_router import AiTask, should_use_openai
+from services.caption_category import category_system_addon, normalize_category
 from services.caption_tone import apply_tone_to_captions, max_chars_for_tone, normalize_tone, tone_system_addon
 from services.feed_prompts import CAPTION_SYSTEM_PROMPT, build_caption_user_message
 from services.image_tokens import resize_for_openai
@@ -25,11 +26,13 @@ async def generate_captions(
     category: str = "lifestyle",
     score_reason: str = "",
     tone: str = "mood",
+    caption_category: str = "ambiance",
     slot_index: int | None = None,
     slot_kind: str = "",
     force_ai: bool = False,
 ) -> list[str]:
     tone = normalize_tone(tone)
+    caption_category = normalize_category(caption_category)
     local = generate_local_captions(
         style_name=style_name,
         style_id=style_id,
@@ -38,6 +41,7 @@ async def generate_captions(
         score_reason=score_reason,
         image_bytes=image_bytes,
         tone=tone,
+        caption_category=caption_category,
     )
     local = filter_captions(local) or local
 
@@ -54,6 +58,7 @@ async def generate_captions(
         category=category,
         score_reason=score_reason,
         tone=tone,
+        caption_category=caption_category,
         slot_index=slot_index,
         slot_kind=slot_kind,
     )
@@ -61,6 +66,7 @@ async def generate_captions(
     system = (
         CAPTION_SYSTEM_PROMPT.replace("Max 110 caractères", f"Max {max_chars} caractères")
         + tone_system_addon(tone)
+        + category_system_addon(caption_category)
     )
 
     try:
@@ -97,6 +103,8 @@ async def generate_captions(
             cleaned = apply_tone_to_captions(
                 filter_captions([str(c).strip() for c in captions if str(c).strip()]),
                 tone,
+                category=category,
+                caption_category=caption_category,
             )
             if len(cleaned) >= 2:
                 logger.debug("captions: OpenAI")
@@ -121,7 +129,9 @@ async def generate_captions(
 def _fallback_captions(category: str) -> list[str]:
     cat = (category or "lifestyle").lower()
     if cat == "landscape":
-        return ["Horizon large, tête légère.", "Fin de journée calme.", "Un moment dehors."]
-    if cat in ("portrait", "selfie"):
-        return ["Ce moment-là.", "Lumière douce, bonne humeur.", "Ici, maintenant."]
-    return ["Un moment à garder.", "Simple comme ça.", "Ça méritait une photo."]
+        raw = ["Horizon large, tête légère.", "Fin de journée calme.", "Un moment dehors."]
+    elif cat in ("portrait", "selfie"):
+        raw = ["Ce moment-là.", "Lumière douce, bonne humeur.", "Ici, maintenant."]
+    else:
+        raw = ["Un moment à garder.", "Simple comme ça.", "Ça méritait une photo."]
+    return apply_tone_to_captions(raw, "mood", category=cat)

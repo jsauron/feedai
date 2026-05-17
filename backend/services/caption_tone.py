@@ -52,7 +52,15 @@ def _truncate_words(text: str, limit: int) -> str:
     return cut[:limit].rstrip(".,;") + "."
 
 
-def apply_tone_to_captions(captions: list[str], tone: str) -> list[str]:
+def apply_tone_to_captions(
+    captions: list[str],
+    tone: str,
+    *,
+    category: str = "lifestyle",
+    caption_category: str | None = None,
+) -> list[str]:
+    from services.caption_emoji import ensure_captions_emoji
+
     t = normalize_tone(tone)
     limit = max_chars_for_tone(t)
     out: list[str] = []
@@ -61,12 +69,17 @@ def apply_tone_to_captions(captions: list[str], tone: str) -> list[str]:
         if not line:
             continue
         if t == "short":
-            out.append(_truncate_words(line, limit))
+            shaped = _truncate_words(line, limit)
         elif t == "story" and len(line) < 72 and "." not in line[:50]:
-            # Une phrase courte → ajouter une seconde micro-phrase si la banque le permet
             extra = " On garde ce moment."
-            candidate = _truncate_words(line + extra, limit)
-            out.append(candidate)
+            shaped = _truncate_words(line + extra, limit)
         else:
-            out.append(_truncate_words(line, limit))
-    return out[:3]
+            shaped = _truncate_words(line, limit)
+        out.append(shaped)
+    with_emoji = ensure_captions_emoji(
+        out[:3],
+        category=category,
+        caption_category=caption_category,
+    )
+    # L'ajout d'emoji peut dépasser la limite: on enforce une dernière passe.
+    return [_truncate_words(line, limit) for line in with_emoji][:3]

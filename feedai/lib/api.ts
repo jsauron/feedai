@@ -36,7 +36,7 @@ export type PipelineProgressUpdate = {
 };
 
 const STEP_LABELS = [
-  'Analyse & classement Pinterest…',
+  'Analyse IA et classement visuel…',
   'Sélection des meilleures…',
   'Retouche lumière & couleurs…',
   'Structure du feed (carrousels & rythme)…',
@@ -343,7 +343,7 @@ export async function analyzePhotos(
 
     onProgress?.({
       step: 0,
-      label: STEP_LABELS[0],
+      label: `Analyse IA en cours…`,
       batchIndex,
       batchTotal,
       photosProcessed: i,
@@ -359,6 +359,16 @@ export async function analyzePhotos(
     );
     results.push(...analyzed);
     warnings.push(...formatAnalyzeWarnings(errors));
+
+    // Mise à jour après lot terminé pour garder une progression lot/photo cohérente.
+    onProgress?.({
+      step: 0,
+      label: `Lot ${batchIndex}/${batchTotal} traité`,
+      batchIndex,
+      batchTotal,
+      photosProcessed: Math.min(photos.length, i + batch.length),
+      photoTotal: photos.length,
+    });
   }
 
   if (results.length === 0 && warnings.length > 0) {
@@ -373,7 +383,7 @@ export async function analyzePhotos(
 
   onProgress?.({
     step: 1,
-    label: formatSelectionProgressLabel(selection),
+    label: `Sélection IA terminée · ${selection.kept}/${selection.imported} photos retenues`,
     photosProcessed: selection.kept,
     photoTotal: selection.imported,
   });
@@ -427,7 +437,7 @@ export async function generateFeedVariants(
     throw new Error(await readApiError(res, `Génération échouée (${res.status})`));
   }
 
-  onProgress?.({ step: 3, label: STEP_LABELS[3] });
+  onProgress?.({ step: 3, label: 'Assemblage final du feed…' });
   const data = (await res.json()) as { variants: GenerateFeedApiVariant[] };
   return data.variants.map((v) => ({
     id: v.id,

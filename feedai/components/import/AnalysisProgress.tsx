@@ -14,7 +14,6 @@ type Props = {
   photoCount: number;
   startedAt: number;
   error?: string | null;
-  apiBase?: string;
   running?: boolean;
   onRetry?: () => void;
   /** Titre affiché (ex. ré-application de style). */
@@ -36,7 +35,7 @@ function buildStatusLine(progress: PipelineProgressUpdate, photoCount: number): 
   if (progress.step === 0 && progress.batchTotal && progress.batchTotal > 0) {
     const lot = progress.batchIndex ?? 1;
     const processed = progress.photosProcessed ?? 0;
-    return `Lot ${lot}/${progress.batchTotal} · ${processed}/${photoCount} photos analysées`;
+    return `Lot ${lot}/${progress.batchTotal} · ${processed}/${photoCount} photos envoyées et analysées`;
   }
   if (progress.step === 4 && progress.photoTotal) {
     const current = progress.photosProcessed ?? 0;
@@ -68,19 +67,38 @@ export function AnalysisProgress({
   photoCount,
   startedAt,
   error,
-  apiBase,
   running,
   onRetry,
   title = 'Création de ton feed',
 }: Props) {
   const steps = getPipelineSteps();
   const [now, setNow] = useState(Date.now());
+  const [displayStep, setDisplayStep] = useState(progress.step);
 
   useEffect(() => {
     if (!running || error) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [running, error]);
+
+  useEffect(() => {
+    if (!running || error) {
+      setDisplayStep(progress.step);
+      return;
+    }
+    if (progress.step < displayStep) {
+      setDisplayStep(progress.step);
+      return;
+    }
+    if (progress.step <= displayStep) return;
+    let current = displayStep;
+    const id = setInterval(() => {
+      current += 1;
+      setDisplayStep(current);
+      if (current >= progress.step) clearInterval(id);
+    }, 320);
+    return () => clearInterval(id);
+  }, [displayStep, error, progress.step, running]);
 
   const progressFraction = computeProgressFraction(progress, steps.length);
   const totalEstimate = estimatePipelineSeconds(photoCount);
@@ -101,7 +119,7 @@ export function AnalysisProgress({
   }, [running, error, progress.step, photoCount, remainingSec]);
 
   const statusLine = buildStatusLine(progress, photoCount);
-  const activeStep = progress.step;
+  const activeStep = Math.min(displayStep, steps.length - 1);
 
   return (
     <View style={styles.wrap}>
@@ -141,8 +159,6 @@ export function AnalysisProgress({
           L’analyse peut prendre plusieurs minutes selon le nombre de photos et la connexion.
         </Text>
       ) : null}
-
-      {__DEV__ && apiBase ? <Text style={styles.debug}>API : {apiBase}</Text> : null}
 
       {error ? (
         <>
@@ -231,12 +247,6 @@ const styles = StyleSheet.create({
   stepLabelActive: {
     fontFamily: 'DMSans_600SemiBold',
     color: theme.text.primary,
-  },
-  debug: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 11,
-    color: theme.text.muted,
-    textAlign: 'center',
   },
   error: {
     fontFamily: 'DMSans_400Regular',

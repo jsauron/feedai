@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AnalysisProgress } from '@/components/import/AnalysisProgress';
 import { theme } from '@/constants/theme';
 import { useTabBarHidden } from '@/hooks/useTabBarHidden';
-import { API_BASE, runAddPhotosPipeline, runFullPipeline, type PipelineProgressUpdate } from '@/lib/api';
+import { runAddPhotosPipeline, runFullPipeline, type PipelineProgressUpdate } from '@/lib/api';
 import { getFeatureFlags } from '@/lib/feature-flags';
 import { mergePreservedPhotoFlags } from '@/lib/merge-feed-flags';
 import { makePhotoId } from '@/lib/images';
@@ -334,7 +334,6 @@ export default function AnalyzeScreen() {
           photoCount={photos.length}
           startedAt={startedAt}
           error={error}
-          apiBase={API_BASE}
           running={running}
           title={screenTitle}
           onRetry={() => setRunId((n) => n + 1)}

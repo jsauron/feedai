@@ -545,12 +545,8 @@ function ExcludedFeedCell({
     .enabled(dragEnabled)
     .minDuration(280)
     .maxDistance(24)
-    .onTouchesDown(() => {
-      if (dragEnabled) {
-        runOnJS(onInteractionStart)();
-      }
-    })
     .onStart(() => {
+      runOnJS(onInteractionStart)();
       runOnJS(startExcludedDrag)();
     })
     .onFinalize(() => {
@@ -716,12 +712,8 @@ function DraggableFeedSlotCell({
     .enabled(dragEnabled)
     .minDuration(280)
     .maxDistance(24)
-    .onTouchesDown(() => {
-      if (dragEnabled) {
-        runOnJS(onInteractionStart)();
-      }
-    })
     .onStart(() => {
+      runOnJS(onInteractionStart)();
       runOnJS(onDragStart)();
     })
     .onFinalize(() => {

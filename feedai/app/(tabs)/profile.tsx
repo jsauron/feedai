@@ -192,7 +192,7 @@ export default function ProfileScreen() {
     if (!accountUser?.id || !hasCustomAvatar) return;
     Alert.alert(
       'Revenir à la photo du compte ?',
-      'La photo choisie dans FeedAI sera retirée. Si Google ou Meta fournit une photo, elle sera à nouveau affichée.',
+      'La photo choisie dans FeedAI sera retirée. Si ton provider connecté fournit une photo, elle sera à nouveau affichée.',
       [
         { text: 'Annuler', style: 'cancel' },
         {

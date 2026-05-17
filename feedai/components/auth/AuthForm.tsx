@@ -114,7 +114,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub}>
             {isSupabaseConfigured
-              ? 'Connexion sécurisée via Supabase (Google, Apple, Meta ou email).'
+              ? 'Connexion sécurisée via Supabase (Google, Apple ou email).'
               : 'Ajoute EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans feedai/.env'}
           </Text>
         </View>

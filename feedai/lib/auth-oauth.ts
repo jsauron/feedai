@@ -40,12 +40,11 @@ export function assertOAuthRedirectReachable(redirectUri: string): void {
   );
 }
 
-export type OAuthProvider = 'google' | 'apple' | 'facebook';
+export type OAuthProvider = 'google' | 'apple';
 
 const PROVIDER_LABELS: Record<OAuthProvider, string> = {
   google: 'Google',
   apple: 'Apple',
-  facebook: 'Meta (Facebook)',
 };
 
 export function getOAuthProviderLabel(provider: OAuthProvider): string {

@@ -34,12 +34,15 @@ function getIdentityMetadata(user: User): Metadata {
 }
 
 function getProviderLabel(user: User): string | null {
-  const provider = firstString(
-    user.app_metadata?.provider,
-    user.identities?.find((item) => item.provider)?.provider,
-  );
+  const identityProviders = (user.identities ?? [])
+    .map((item) => firstString(item.provider))
+    .filter((value): value is string => Boolean(value));
+  const preferredIdentityProvider =
+    identityProviders.find((provider) => provider !== 'email') ?? identityProviders[0] ?? null;
 
-  if (provider === 'google' || provider === 'apple' || provider === 'facebook') {
+  const provider = firstString(preferredIdentityProvider, user.app_metadata?.provider);
+
+  if (provider === 'google' || provider === 'apple') {
     return getOAuthProviderLabel(provider as OAuthProvider);
   }
   if (provider === 'email') return 'Email';

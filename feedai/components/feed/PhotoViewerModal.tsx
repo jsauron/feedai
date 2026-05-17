@@ -102,6 +102,7 @@ export function PhotoViewerModal({
   const [tone, setTone] = useState<CaptionTone>(DEFAULT_CAPTION_TONE);
   const [captionCategory, setCaptionCategory] = useState<CaptionCategory>(DEFAULT_CAPTION_CATEGORY);
   const [hashtagMode, setHashtagMode] = useState<HashtagMode>(initialHashtagMode);
+  const [hasPendingChanges, setHasPendingChanges] = useState(false);
 
   const photoIdsKey = useMemo(() => photos.map((p) => p.id).join('|'), [photos]);
 
@@ -268,6 +269,7 @@ export function PhotoViewerModal({
     skipToneReload.current = true;
     skipCategoryReload.current = true;
     skipHashtagReload.current = true;
+    setHasPendingChanges(false);
     void loadCaptions(photo);
     void loadHashtags(photo);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open slot / photo set only
@@ -308,19 +310,29 @@ export function PhotoViewerModal({
   const onHashtagModeChange = (next: HashtagMode) => {
     if (next === hashtagMode) return;
     setHashtagMode(next);
+    setHasPendingChanges(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const onToneChange = (next: CaptionTone) => {
     if (next === tone) return;
     setTone(next);
+    setHasPendingChanges(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const onCategoryChange = (next: CaptionCategory) => {
     if (next === captionCategory) return;
     setCaptionCategory(next);
+    setHasPendingChanges(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleTopAction = () => {
+    if (hasPendingChanges) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    onClose();
   };
 
   useEffect(() => {
@@ -411,8 +423,8 @@ export function PhotoViewerModal({
     <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <View style={styles.topBar}>
-          <Pressable onPress={onClose} hitSlop={12}>
-            <Text style={styles.close}>Fermer</Text>
+          <Pressable onPress={handleTopAction} hitSlop={12}>
+            <Text style={styles.close}>{hasPendingChanges ? 'Enregistrer' : 'Fermer'}</Text>
           </Pressable>
           <Text style={styles.title}>{headerTitle}</Text>
           <View style={styles.topBarSpacer} />
@@ -488,7 +500,10 @@ export function PhotoViewerModal({
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Légendes Instagram</Text>
             <Pressable
-              onPress={() => void loadCaptions(current, true)}
+              onPress={() => {
+                setHasPendingChanges(true);
+                void loadCaptions(current, true);
+              }}
               disabled={loadingCaptions}
               hitSlop={8}>
               <Text style={[styles.reload, loadingCaptions && styles.reloadDisabled]}>

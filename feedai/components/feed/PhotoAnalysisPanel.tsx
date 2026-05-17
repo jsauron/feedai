@@ -92,7 +92,7 @@ export function PhotoAnalysisPanel({ photo, styleName, slotLabel, slotReason }: 
       ) : null}
       {slotReason ? (
         <Text style={styles.metaLine}>
-          <Text style={styles.metaKey}>Groupement · </Text>
+          <Text style={styles.metaKey}>Organisation · </Text>
           {slotReason}
         </Text>
       ) : null}

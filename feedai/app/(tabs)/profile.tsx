@@ -41,6 +41,7 @@ export default function ProfileScreen() {
   const [marketingConsent, setMarketingConsentState] = useState(false);
   const [savingMarketing, setSavingMarketing] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [complianceOpen, setComplianceOpen] = useState(false);
 
   const accountUser = user ?? session?.user ?? null;
   const account = getConnectedUserProfile(accountUser, avatarOverrideUri);
@@ -280,37 +281,51 @@ export default function ProfileScreen() {
 
         {session ? (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Paramètres & conformité</Text>
-            <View style={styles.settingsRow}>
-              <View style={styles.settingsCopy}>
-                <Text style={styles.settingsTitle}>Emails marketing</Text>
-                <Text style={styles.settingsHint}>
-                  Nouveautés, conseils et offres FeedAI (optionnel, désactivable à tout moment).
-                </Text>
-              </View>
-              <Switch
-                value={marketingConsent}
-                onValueChange={(value) => void onToggleMarketingConsent(value)}
-                disabled={savingMarketing}
-                trackColor={{ false: theme.border, true: theme.accent.muted }}
-                thumbColor={marketingConsent ? theme.accent.primary : theme.text.muted}
-              />
-            </View>
-
-            <Pressable style={styles.settingsAction} onPress={() => router.push('/privacy' as never)}>
-              <Text style={styles.link}>Politique de confidentialité</Text>
-            </Pressable>
-            <Pressable style={styles.settingsAction} onPress={() => router.push('/terms' as never)}>
-              <Text style={styles.link}>Conditions d’utilisation</Text>
-            </Pressable>
             <Pressable
-              style={styles.settingsAction}
-              onPress={confirmDeleteAccount}
-              disabled={deletingAccount}>
-              <Text style={styles.linkDanger}>
-                {deletingAccount ? 'Suppression en cours…' : 'Supprimer mon compte'}
-              </Text>
+              style={styles.complianceHeader}
+              onPress={() => setComplianceOpen((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel="Afficher ou masquer paramètres et conformité">
+              <Text style={styles.cardTitle}>Paramètres & conformité</Text>
+              <Text style={styles.complianceChevron}>{complianceOpen ? '▴' : '▾'}</Text>
             </Pressable>
+
+            {complianceOpen ? (
+              <>
+                <View style={styles.settingsRow}>
+                  <View style={styles.settingsCopy}>
+                    <Text style={styles.settingsTitle}>Emails marketing</Text>
+                    <Text style={styles.settingsHint}>
+                      Nouveautés, conseils et offres FeedAI (optionnel, désactivable à tout moment).
+                    </Text>
+                  </View>
+                  <Switch
+                    value={marketingConsent}
+                    onValueChange={(value) => void onToggleMarketingConsent(value)}
+                    disabled={savingMarketing}
+                    trackColor={{ false: theme.border, true: theme.accent.muted }}
+                    thumbColor={marketingConsent ? theme.accent.primary : theme.text.muted}
+                  />
+                </View>
+
+                <View style={styles.legalLinkRow}>
+                  <Pressable style={styles.legalLinkChip} onPress={() => router.push('/privacy' as never)}>
+                    <Text style={styles.link}>Politique de confidentialité</Text>
+                  </Pressable>
+                  <Pressable style={styles.legalLinkChip} onPress={() => router.push('/terms' as never)}>
+                    <Text style={styles.link}>Conditions d’utilisation</Text>
+                  </Pressable>
+                </View>
+                <Pressable
+                  style={styles.settingsAction}
+                  onPress={confirmDeleteAccount}
+                  disabled={deletingAccount}>
+                  <Text style={styles.linkDanger}>
+                    {deletingAccount ? 'Suppression en cours…' : 'Supprimer mon compte'}
+                  </Text>
+                </Pressable>
+              </>
+            ) : null}
           </View>
         ) : null}
 
@@ -570,6 +585,32 @@ const styles = StyleSheet.create({
   settingsAction: {
     minHeight: 44,
     justifyContent: 'center',
+  },
+  complianceHeader: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  complianceChevron: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 16,
+    color: theme.text.muted,
+  },
+  legalLinkRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  legalLinkChip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.elevated,
   },
   link: {
     fontFamily: 'DMSans_600SemiBold',

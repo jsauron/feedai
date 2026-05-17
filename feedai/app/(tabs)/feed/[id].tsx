@@ -50,6 +50,7 @@ export default function FeedDetailScreen() {
   const removeFeed = useFeedStore((s) => s.removeFeed);
   const removePhotoFromFeed = useFeedStore((s) => s.removePhotoFromFeed);
   const authorizePhotoInFeed = useFeedStore((s) => s.authorizePhotoInFeed);
+  const excludePhotoFromFeed = useFeedStore((s) => s.excludePhotoFromFeed);
   const removePhotoFromPlan = usePublishStore((s) => s.removePhotoFromPlan);
 
   const [swapSourceId, setSwapSourceId] = useState<string | null>(null);
@@ -281,6 +282,35 @@ export default function FeedDetailScreen() {
     }
   };
 
+  const handleDropSlotToExcluded = (slotIndex: number) => {
+    const slot = slots[slotIndex];
+    if (!slot) return;
+    if (slot.photoIds.length > 1) {
+      Alert.alert(
+        'Hors grille',
+        'Scinde d’abord ce carrousel, puis glisse chaque photo vers la zone hors grille.',
+      );
+      return;
+    }
+    const photoId = slot.photoIds[0];
+    if (!photoId) return;
+    const err = excludePhotoFromFeed(feed.id, photoId);
+    if (err) {
+      Alert.alert('Hors grille', err);
+      return;
+    }
+    const publishStore = usePublishStore.getState();
+    if (publishStore.getPlan(feed.id).schedules[photoId]) {
+      void cleanupPublishPlanHero(
+        feed.id,
+        photoId,
+        publishStore.getPlan,
+        publishStore.removePhotoFromPlan,
+      );
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
+
   const openExcludedViewer = (photoId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setExcludedViewerId(photoId);
@@ -441,7 +471,7 @@ export default function FeedDetailScreen() {
             ? 'Échange : choisis la 1ʳᵉ photo à déplacer.'
             : swapSourceId
               ? 'Échange : choisis la 2ᵉ photo (emplacement cible).'
-              : 'Maintiens puis glisse pour déplacer. Un espace surligné indique l\'insertion, et un + indique l\'ajout en carrousel.'}
+              : 'Maintiens puis glisse pour déplacer. Un espace surligné indique l\'insertion, + indique l\'ajout en carrousel, et la zone "Hors grille" retire une photo du feed.'}
         </Text>
 
         <FeedGrid
@@ -457,6 +487,7 @@ export default function FeedDetailScreen() {
           onGridInteractionChange={setGridInteracting}
           onAuthorizeExcluded={handleAuthorizeExcluded}
           onExcludedDropOnSlot={handleExcludedDropOnSlot}
+          onDropSlotToExcluded={handleDropSlotToExcluded}
           onExcludedPress={(photoId) => {
             setViewer(null);
             openExcludedViewer(photoId);

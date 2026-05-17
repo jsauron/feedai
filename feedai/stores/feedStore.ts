@@ -93,6 +93,8 @@ type FeedState = {
   removePhotoFromFeed: (feedId: string, photoId: string) => string | null;
   /** Réintègre une photo exclue en fin de grille (nouveau slot en dernière position). */
   authorizePhotoInFeed: (feedId: string, photoId: string) => string | null;
+  /** Retire une photo de la grille sans la supprimer (section hors grille). */
+  excludePhotoFromFeed: (feedId: string, photoId: string) => string | null;
   getFeed: (id: string) => GeneratedFeed | undefined;
 };
 
@@ -318,6 +320,43 @@ export const useFeedStore = create<FeedState>()(
               };
             });
 
+            return { ...f, photos, variants };
+          }),
+        }));
+        return errorMessage;
+      },
+      excludePhotoFromFeed: (feedId, photoId) => {
+        let errorMessage: string | null = null;
+        set((state) => ({
+          feeds: state.feeds.map((f) => {
+            if (f.id !== feedId) return f;
+            const photo = f.photos.find((p) => p.id === photoId);
+            if (!photo) {
+              errorMessage = 'Photo introuvable.';
+              return f;
+            }
+
+            const active = f.variants[f.activeVariantIndex];
+            const isInActiveGrid = Boolean(
+              active?.slots.some((slot) => slot.photoIds.includes(photoId)),
+            );
+            if (!isInActiveGrid) {
+              errorMessage = 'Cette photo est déjà hors grille.';
+              return f;
+            }
+
+            const variants = f.variants.map((v) => applyPhotoRemovalToVariant(v, photoId));
+            const nextActive = variants[f.activeVariantIndex];
+            if (nextActive && countPhotosInSlots(nextActive.slots) === 0) {
+              errorMessage = 'Impossible de retirer la dernière publication visible.';
+              return f;
+            }
+
+            const photos = f.photos.map((p) =>
+              p.id === photoId
+                ? { ...p, feedExcluded: true, feedAuthorized: false }
+                : p,
+            );
             return { ...f, photos, variants };
           }),
         }));

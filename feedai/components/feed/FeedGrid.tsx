@@ -72,6 +72,8 @@ type Props = {
     targetSlotIndex: number,
     merge: boolean,
   ) => void;
+  /** Drop d’un slot de la grille vers la zone hors grille (photo simple uniquement). */
+  onDropSlotToExcluded?: (slotIndex: number) => void;
   /** Désactive le scroll parent pendant le maintien (avant activation du drag). */
   onGridInteractionChange?: (active: boolean) => void;
 };
@@ -91,6 +93,7 @@ export function FeedGrid({
   onAuthorizeExcluded,
   onExcludedPress,
   onExcludedDropOnSlot,
+  onDropSlotToExcluded,
   onGridInteractionChange,
 }: Props) {
   const { width: windowWidth } = useWindowDimensions();
@@ -113,7 +116,9 @@ export function FeedGrid({
 
   const layoutsRef = useRef<Map<number, CellLayout>>(new Map());
   const gridWindowRef = useRef({ x: 0, y: 0 });
+  const excludedSectionWindowRef = useRef<CellLayout | null>(null);
   const gridRef = useRef<View>(null);
+  const excludedSectionRef = useRef<View>(null);
   const dragActiveRef = useRef(false);
   const sessionRef = useRef<GhostSession | null>(null);
 
@@ -121,6 +126,7 @@ export function FeedGrid({
   const [ghost, setGhost] = useState<GhostSession | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [mergeHover, setMergeHover] = useState(false);
+  const [excludedDropHover, setExcludedDropHover] = useState(false);
 
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -131,6 +137,23 @@ export function FeedGrid({
     gridRef.current?.measureInWindow((x, y) => {
       gridWindowRef.current = { x, y };
     });
+  }, []);
+
+  const measureExcludedSectionInWindow = useCallback(() => {
+    excludedSectionRef.current?.measureInWindow((x, y, width, height) => {
+      excludedSectionWindowRef.current = { x, y, width, height };
+    });
+  }, []);
+
+  const isPointInExcludedZone = useCallback((absoluteX: number, absoluteY: number): boolean => {
+    const layout = excludedSectionWindowRef.current;
+    if (!layout) return false;
+    return (
+      absoluteX >= layout.x - DROP_HIT_PADDING &&
+      absoluteX <= layout.x + layout.width + DROP_HIT_PADDING &&
+      absoluteY >= layout.y - DROP_HIT_PADDING &&
+      absoluteY <= layout.y + layout.height + DROP_HIT_PADDING
+    );
   }, []);
 
   const findSlotAtPoint = useCallback((localX: number, localY: number): number | null => {
@@ -162,6 +185,7 @@ export function FeedGrid({
       const localY = absoluteY - gridWindowRef.current.y;
       const target = findSlotAtPoint(localX, localY);
       setHoverIndex(target);
+      setExcludedDropHover(Boolean(session.sourceIndex >= 0 && isPointInExcludedZone(absoluteX, absoluteY)));
 
       if (target === null || target === session.sourceIndex) {
         setMergeHover(false);
@@ -203,7 +227,7 @@ export function FeedGrid({
           isValidCarouselDropTarget(slots, session.sourceIndex, target),
       );
     },
-    [findSlotAtPoint, measureGridInWindow, slots],
+    [findSlotAtPoint, isPointInExcludedZone, slots],
   );
 
   const resetDragUi = useCallback(() => {
@@ -214,6 +238,7 @@ export function FeedGrid({
     setDraggingIndex(null);
     setHoverIndex(null);
     setMergeHover(false);
+    setExcludedDropHover(false);
     ghostScale.value = withSpring(1);
     translateX.value = withSpring(0);
     translateY.value = withSpring(0);
@@ -228,11 +253,16 @@ export function FeedGrid({
       if (!session) return;
 
       measureGridInWindow();
+      measureExcludedSectionInWindow();
       const localX = absoluteX - gridWindowRef.current.x;
       const localY = absoluteY - gridWindowRef.current.y;
       const targetIndex = findSlotAtPoint(localX, localY);
-
-      if (targetIndex === null) return;
+      if (targetIndex === null) {
+        if (!session.excludedPhotoId && isPointInExcludedZone(absoluteX, absoluteY)) {
+          onDropSlotToExcluded?.(session.sourceIndex);
+        }
+        return;
+      }
 
       const targetLayout = layoutsRef.current.get(targetIndex);
       const targetSlot = slots[targetIndex];
@@ -276,10 +306,13 @@ export function FeedGrid({
     [
       findSlotAtPoint,
       measureGridInWindow,
+      measureExcludedSectionInWindow,
       onCarouselMerge,
       onExcludedDropOnSlot,
+      onDropSlotToExcluded,
       onReorderSlots,
       resetDragUi,
+      isPointInExcludedZone,
       slots,
     ],
   );
@@ -423,14 +456,23 @@ export function FeedGrid({
         ) : null}
       </View>
 
-      {excludedPhotos.length > 0 ? (
-        <View style={styles.excludedSection}>
+      <View
+        ref={excludedSectionRef}
+        style={[styles.excludedSection, excludedDropHover && styles.excludedSectionDropTarget]}
+        onLayout={measureExcludedSectionInWindow}>
           <Text style={styles.excludedTitle}>Hors grille · style appliqué</Text>
           <Text style={styles.excludedHint}>
-            {excludedPhotos.length} photo{excludedPhotos.length > 1 ? 's' : ''} exclue
-            {excludedPhotos.length > 1 ? 's' : ''} — maintenir puis glisser vers la grille (carrousel ou
-            emplacement), ou « Autoriser ».
+            {excludedPhotos.length > 0
+              ? `${excludedPhotos.length} photo${excludedPhotos.length > 1 ? 's' : ''} exclue${
+                  excludedPhotos.length > 1 ? 's' : ''
+                } — maintenir puis glisser vers la grille (carrousel ou emplacement), ou « Autoriser ».`
+              : 'Aucune photo exclue. Glisse une photo de la grille dans cette zone pour la sortir du feed.'}
           </Text>
+          {excludedDropHover ? (
+            <View style={styles.excludedDropOverlay} pointerEvents="none">
+              <Text style={styles.excludedDropOverlayText}>Relâcher pour exclure</Text>
+            </View>
+          ) : null}
           <View style={styles.excludedGrid}>
             {excludedPhotos.map((photo) => (
               <ExcludedFeedCell
@@ -464,8 +506,7 @@ export function FeedGrid({
               />
             ))}
           </View>
-        </View>
-      ) : null}
+      </View>
     </View>
   );
 }
@@ -1070,6 +1111,16 @@ const styles = StyleSheet.create({
   excludedSection: {
     marginTop: 20,
     gap: 8,
+    position: 'relative',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 10,
+    backgroundColor: theme.bg.card,
+  },
+  excludedSectionDropTarget: {
+    borderColor: theme.accent.primary,
+    backgroundColor: 'rgba(201, 169, 110, 0.14)',
   },
   excludedTitle: {
     fontFamily: 'DMSans_600SemiBold',
@@ -1086,6 +1137,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: GAP,
+  },
+  excludedDropOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: theme.accent.primary,
+    backgroundColor: 'rgba(201, 169, 110, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  excludedDropOverlayText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 12,
+    color: theme.accent.primary,
   },
   excludedCell: {
     gap: 6,

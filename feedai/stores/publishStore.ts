@@ -2,49 +2,94 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import type { InsightsAudienceCountryCode } from '@/constants/insights-audience';
+import { DEFAULT_INSIGHTS_AUDIENCE } from '@/constants/insights-audience';
+import type { CadencePlanId } from '@/constants/publish-plans';
+import type { DayOfWeek, InsightsHours, InsightsTimeSlot } from '@/constants/insights-hours';
+import { EMPTY_INSIGHTS_HOURS } from '@/constants/insights-hours';
+
 export type PhotoSchedule = {
+  /** Heure cible de publication sur Instagram. */
   scheduledAt: string | null;
-  notificationId: string | null;
+  /** Créneau modifié à la main — ignoré par le recalcul auto. */
+  manualOverride?: boolean;
+  /** @deprecated — ancien format une seule notif */
+  notificationId?: string | null;
+  reminderNotificationId: string | null;
+  publicationNotificationId: string | null;
 };
+
+export const emptyPhotoSchedule = (): PhotoSchedule => ({
+  scheduledAt: null,
+  manualOverride: false,
+  reminderNotificationId: null,
+  publicationNotificationId: null,
+});
 
 export type FeedPublishPlan = {
   postedPhotoIds: string[];
   schedules: Record<string, PhotoSchedule>;
+  cadencePlanId?: CadencePlanId | null;
+  scheduleStartIso?: string | null;
+  autoScheduleFingerprint?: string | null;
+  autoScheduledAt?: string | null;
 };
 
 type PublishState = {
   plans: Record<string, FeedPublishPlan>;
+  /** Heures Insights (compte) — prioritaires sur les créneaux par défaut. */
+  insightsHours: InsightsHours;
+  /** Pays audience Instagram Insights (filtre Audience). */
+  insightsAudienceCountry: InsightsAudienceCountryCode;
   initPlan: (feedId: string, heroPhotoIds: string[]) => void;
   getPlan: (feedId: string) => FeedPublishPlan;
   togglePosted: (feedId: string, photoId: string) => void;
   setSchedule: (feedId: string, photoId: string, schedule: PhotoSchedule) => void;
+  setFeedCadenceMeta: (
+    feedId: string,
+    meta: {
+      cadencePlanId?: CadencePlanId | null;
+      scheduleStartIso?: string | null;
+      autoScheduleFingerprint?: string | null;
+      autoScheduledAt?: string | null;
+    },
+  ) => void;
+  clearManualOverride: (feedId: string, photoId: string) => void;
+  setInsightsHour: (dow: DayOfWeek, slot: InsightsTimeSlot | null) => void;
+  setInsightsAudienceCountry: (code: InsightsAudienceCountryCode) => void;
+  clearInsightsHours: () => void;
   clearPlanForFeed: (feedId: string) => void;
   removePhotoFromPlan: (feedId: string, photoId: string) => void;
 };
 
-const emptyPlan = (): FeedPublishPlan => ({
+export const emptyPlan = (): FeedPublishPlan => ({
   postedPhotoIds: [],
   schedules: {},
+  cadencePlanId: null,
+  scheduleStartIso: null,
+  autoScheduleFingerprint: null,
+  autoScheduledAt: null,
 });
 
 export const usePublishStore = create<PublishState>()(
   persist(
     (set, get) => ({
       plans: {},
+      insightsHours: { ...EMPTY_INSIGHTS_HOURS },
+      insightsAudienceCountry: DEFAULT_INSIGHTS_AUDIENCE,
       initPlan: (feedId, heroPhotoIds) => {
         set((state) => {
           const existing = state.plans[feedId] ?? emptyPlan();
-          const schedules = { ...existing.schedules };
-          heroPhotoIds.forEach((id) => {
-            if (!schedules[id]) {
-              schedules[id] = { scheduledAt: null, notificationId: null };
-            }
-          });
-          const postedPhotoIds = existing.postedPhotoIds.filter((id) => heroPhotoIds.includes(id));
+          const heroSet = new Set(heroPhotoIds);
+          const schedules: Record<string, PhotoSchedule> = {};
+          for (const id of heroPhotoIds) {
+            schedules[id] = existing.schedules[id] ?? emptyPhotoSchedule();
+          }
+          const postedPhotoIds = existing.postedPhotoIds.filter((id) => heroSet.has(id));
           return {
             plans: {
               ...state.plans,
-              [feedId]: { postedPhotoIds, schedules },
+              [feedId]: { ...existing, postedPhotoIds, schedules },
             },
           };
         });
@@ -76,6 +121,55 @@ export const usePublishStore = create<PublishState>()(
             },
           };
         }),
+      setFeedCadenceMeta: (feedId, meta) =>
+        set((state) => {
+          const plan = state.plans[feedId] ?? emptyPlan();
+          return {
+            plans: {
+              ...state.plans,
+              [feedId]: {
+                ...plan,
+                cadencePlanId: meta.cadencePlanId ?? plan.cadencePlanId,
+                scheduleStartIso: meta.scheduleStartIso ?? plan.scheduleStartIso,
+                autoScheduleFingerprint:
+                  meta.autoScheduleFingerprint !== undefined
+                    ? meta.autoScheduleFingerprint
+                    : plan.autoScheduleFingerprint,
+                autoScheduledAt:
+                  meta.autoScheduledAt !== undefined ? meta.autoScheduledAt : plan.autoScheduledAt,
+              },
+            },
+          };
+        }),
+      clearManualOverride: (feedId, photoId) =>
+        set((state) => {
+          const plan = state.plans[feedId];
+          if (!plan?.schedules[photoId]) return state;
+          return {
+            plans: {
+              ...state.plans,
+              [feedId]: {
+                ...plan,
+                schedules: {
+                  ...plan.schedules,
+                  [photoId]: { ...plan.schedules[photoId], manualOverride: false },
+                },
+              },
+            },
+          };
+        }),
+      setInsightsHour: (dow, slot) =>
+        set((state) => {
+          const next = { ...state.insightsHours };
+          if (slot === null) {
+            delete next[dow];
+          } else {
+            next[dow] = slot;
+          }
+          return { insightsHours: next };
+        }),
+      setInsightsAudienceCountry: (code) => set({ insightsAudienceCountry: code }),
+      clearInsightsHours: () => set({ insightsHours: { ...EMPTY_INSIGHTS_HOURS } }),
       clearPlanForFeed: (feedId) =>
         set((state) => {
           const next = { ...state.plans };
@@ -91,6 +185,7 @@ export const usePublishStore = create<PublishState>()(
             plans: {
               ...state.plans,
               [feedId]: {
+                ...plan,
                 postedPhotoIds: plan.postedPhotoIds.filter((id) => id !== photoId),
                 schedules,
               },
@@ -101,6 +196,11 @@ export const usePublishStore = create<PublishState>()(
     {
       name: 'feedai-publish-plans',
       storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        plans: state.plans,
+        insightsHours: state.insightsHours,
+        insightsAudienceCountry: state.insightsAudienceCountry,
+      }),
     },
   ),
 );

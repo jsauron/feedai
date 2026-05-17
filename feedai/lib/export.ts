@@ -47,7 +47,8 @@ export async function copyPublicationOrder(photos: FeedPhoto[], variant: FeedVar
 }
 
 export async function shareSinglePhoto(photo: FeedPhoto, index: number): Promise<void> {
-  await shareForInstagram(photo, index);
+  const { openPhotoInInstagram } = await import('@/lib/instagram-publish');
+  await openPhotoInInstagram(photo, index);
 }
 
 export async function shareForInstagram(photo: FeedPhoto, index: number): Promise<void> {
@@ -58,9 +59,25 @@ export async function shareForInstagram(photo: FeedPhoto, index: number): Promis
   const uri = await instagramReadyUri(photo.uri);
   await Sharing.shareAsync(uri, {
     mimeType: 'image/jpeg',
-    dialogTitle: `Publier sur Instagram — publication ${index + 1}`,
+    dialogTitle: `Ouvrir dans Instagram — publication ${index + 1}`,
     UTI: 'public.jpeg',
   });
+}
+
+/** Enregistre toutes les images d’une publication (carrousel) dans la photothèque. */
+export async function saveSlotPhotosToLibrary(
+  photos: FeedPhoto[],
+  slot: FeedSlot,
+): Promise<number> {
+  const permission = await MediaLibrary.requestPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Autorise l’accès à la photothèque pour enregistrer les images.');
+  }
+  const slotPhotos = getPhotosForSlot(photos, slot);
+  for (const photo of slotPhotos) {
+    await MediaLibrary.saveToLibraryAsync(await instagramReadyUri(photo.uri));
+  }
+  return slotPhotos.length;
 }
 
 /** Partage toutes les images d’un carrousel (une par une via la feuille de partage). */

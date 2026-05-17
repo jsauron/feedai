@@ -2,7 +2,7 @@ import DateTimePicker, { type DateTimePickerEvent } from '@react-native-communit
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -14,21 +14,59 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { InsightsHoursEditor } from '@/components/publish/InsightsHoursEditor';
 import { Button } from '@/components/ui/Button';
+import {
+  CADENCE_PLANS,
+  DEFAULT_CADENCE_PLAN,
+  REMINDER_HOURS_BEFORE_PUBLICATION,
+  type CadencePlanId,
+} from '@/constants/publish-plans';
 import { theme } from '@/constants/theme';
-import { shareForInstagram, shareSlotPhotos } from '@/lib/export';
+import { getInsightsAudienceLabel } from '@/constants/insights-audience';
+import {
+  getEditorInsightsHours,
+  hasCustomInsightsOverrides,
+} from '@/constants/insights-defaults';
+import type { DayOfWeek, InsightsTimeSlot } from '@/constants/insights-hours';
+import { openPublicationInInstagram } from '@/lib/instagram-publish';
 import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
-import { cancelPostReminder, ensureNotificationPermission, schedulePostReminder } from '@/lib/notifications';
+import {
+  applyAutopilotSchedule,
+  buildAutopilotFingerprint,
+  needsAutopilotRefresh,
+} from '@/lib/publish-autopilot';
+import { syncPublishPlanHeroes } from '@/lib/publish-plan-cleanup';
+import {
+  formatScheduleFr,
+  getReminderDate,
+} from '@/lib/publish-schedule';
+import {
+  cancelPublicationReminders,
+  ensureNotificationPermission,
+  getNotificationBlockedMessage,
+  getNotificationPermissionState,
+  openNotificationSettings,
+  schedulePublicationReminders,
+  type NotificationPermissionState,
+} from '@/lib/notifications';
+import type { PhotoSchedule } from '@/stores/publishStore';
+import { emptyPhotoSchedule, emptyPlan, usePublishStore } from '@/stores/publishStore';
 import type { FeedSlot } from '@/stores/feedStore';
 import { useFeedStore } from '@/stores/feedStore';
-import { usePublishStore } from '@/stores/publishStore';
 
 const GUIDE_STEPS = [
-  'Coche chaque publication une fois postée sur Instagram.',
-  '« Partager » ouvre la feuille iOS : choisis Instagram.',
-  'Pour un carrousel, partage chaque image du lot dans le même post.',
-  '« Planifier » crée un rappel local (notification FeedAI).',
+  'FeedAI génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
+  '« Ouvrir dans Instagram » copie la légende puis ouvre la feuille de partage.',
+  'Coche chaque publication une fois qu’elle est en ligne.',
+  `2 notifications push par post : ${REMINDER_HOURS_BEFORE_PUBLICATION} h avant + à l’heure exacte.`,
 ];
+
+function minPublicationDate(): Date {
+  return new Date(
+    Date.now() + (REMINDER_HOURS_BEFORE_PUBLICATION + 1) * 3600_000 + 120_000,
+  );
+}
 
 type PublicationRow = {
   slot: FeedSlot;
@@ -43,18 +81,31 @@ export default function PublishGuideScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const feed = useFeedStore((s) => s.getFeed(id ?? s.currentFeedId ?? ''));
 
-  const initPlan = usePublishStore((s) => s.initPlan);
-  const getPlan = usePublishStore((s) => s.getPlan);
   const togglePosted = usePublishStore((s) => s.togglePosted);
   const setSchedule = usePublishStore((s) => s.setSchedule);
+  const setFeedCadenceMeta = usePublishStore((s) => s.setFeedCadenceMeta);
+  const clearManualOverride = usePublishStore((s) => s.clearManualOverride);
+  const insightsHours = usePublishStore((s) => s.insightsHours);
+  const insightsAudienceCountry = usePublishStore((s) => s.insightsAudienceCountry);
+  const setInsightsHour = usePublishStore((s) => s.setInsightsHour);
+  const setInsightsAudienceCountry = usePublishStore((s) => s.setInsightsAudienceCountry);
+  const clearInsightsHours = usePublishStore((s) => s.clearInsightsHours);
 
-  const [notificationsOk, setNotificationsOk] = useState<boolean | null>(null);
+  const [notificationPerm, setNotificationPerm] = useState<NotificationPermissionState | null>(
+    null,
+  );
+  const [selectedPlan, setSelectedPlan] = useState<CadencePlanId>(DEFAULT_CADENCE_PLAN);
+  const [autoStatus, setAutoStatus] = useState<'idle' | 'running' | 'ready' | 'error'>('idle');
   const [pickerHeroId, setPickerHeroId] = useState<string | null>(null);
   const [pickerIndex, setPickerIndex] = useState(0);
   const [pickerIsCarousel, setPickerIsCarousel] = useState(false);
-  const [pickerDate, setPickerDate] = useState(new Date(Date.now() + 3600_000));
+  const [pickerDate, setPickerDate] = useState(minPublicationDate);
   const [showPicker, setShowPicker] = useState(false);
+  const [androidPickerMode, setAndroidPickerMode] = useState<'date' | 'time'>('date');
   const [busy, setBusy] = useState(false);
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autopilotRunningRef = useRef(false);
 
   const variant = feed?.variants[feed.activeVariantIndex];
 
@@ -70,16 +121,82 @@ export default function PublishGuideScreen() {
   }, [feed, variant]);
 
   const heroIds = useMemo(() => publications.map((p) => p.heroId), [publications]);
+  const feedPlan = usePublishStore((s) => (feed?.id ? s.plans[feed.id] : undefined));
+  const plan = feedPlan ?? emptyPlan();
 
-  useEffect(() => {
-    void ensureNotificationPermission().then(setNotificationsOk);
+  const displayInsightsHours = useMemo(
+    () => getEditorInsightsHours(insightsHours, insightsAudienceCountry),
+    [insightsHours, insightsAudienceCountry],
+  );
+  const insightsCustomized = hasCustomInsightsOverrides(insightsHours);
+
+  const scheduleInputs = useMemo(
+    () =>
+      publications.map((row) => ({
+        heroId: row.heroId,
+        slotIndex: row.slotIndex,
+        isCarousel: row.isCarousel,
+        posted: plan?.postedPhotoIds.includes(row.heroId) ?? false,
+      })),
+    [publications, plan?.postedPhotoIds],
+  );
+
+  const autopilotFingerprint = useMemo(
+    () =>
+      buildAutopilotFingerprint({
+        cadencePlanId: selectedPlan,
+        insightsHours,
+        insightsAudienceCountry,
+        heroIds,
+        postedIds: plan?.postedPhotoIds ?? [],
+      }),
+    [selectedPlan, insightsHours, insightsAudienceCountry, heroIds, plan?.postedPhotoIds],
+  );
+
+  const pendingCount = useMemo(
+    () => publications.filter((p) => !plan?.postedPhotoIds.includes(p.heroId)).length,
+    [publications, plan?.postedPhotoIds],
+  );
+
+  const manualOverrideCount = useMemo(() => {
+    if (!plan) return 0;
+    return publications.filter(
+      (p) =>
+        !plan.postedPhotoIds.includes(p.heroId) && plan.schedules[p.heroId]?.manualOverride,
+    ).length;
+  }, [publications, plan]);
+
+  const planMeta = CADENCE_PLANS.find((p) => p.id === selectedPlan) ?? CADENCE_PLANS[1];
+
+  const refreshNotificationPermission = useCallback(async () => {
+    setNotificationPerm(await getNotificationPermissionState());
   }, []);
 
   useEffect(() => {
-    if (feed && heroIds.length) {
-      initPlan(feed.id, heroIds);
+    void refreshNotificationPermission();
+  }, [refreshNotificationPermission]);
+
+  const requestNotifications = useCallback(async () => {
+    const before = await getNotificationPermissionState();
+    if (!before.granted && before.canAskAgain) {
+      await ensureNotificationPermission();
+    } else if (!before.granted) {
+      await openNotificationSettings();
     }
-  }, [feed, heroIds, initPlan]);
+    await refreshNotificationPermission();
+  }, [refreshNotificationPermission]);
+
+  useEffect(() => {
+    if (!feed || heroIds.length === 0) return;
+    const store = usePublishStore.getState();
+    void syncPublishPlanHeroes(feed.id, heroIds, store.getPlan, store.initPlan);
+  }, [feed, heroIds]);
+
+  useEffect(() => {
+    if (plan?.cadencePlanId) {
+      setSelectedPlan(plan.cadencePlanId);
+    }
+  }, [plan?.cadencePlanId]);
 
   const runAction = useCallback(async (action: () => Promise<void>, success?: string) => {
     setBusy(true);
@@ -93,6 +210,139 @@ export default function PublishGuideScreen() {
     }
   }, []);
 
+  const runAutopilot = useCallback(
+    async (opts?: { silent?: boolean; force?: boolean }) => {
+      if (!feed || !plan || pendingCount === 0) return;
+      if (autopilotRunningRef.current) return;
+
+      autopilotRunningRef.current = true;
+      setAutoStatus('running');
+
+      try {
+        const store = usePublishStore.getState();
+        const currentPlan = store.getPlan(feed.id);
+        const freshInputs = publications.map((row) => ({
+          heroId: row.heroId,
+          slotIndex: row.slotIndex,
+          isCarousel: row.isCarousel,
+          posted: currentPlan.postedPhotoIds.includes(row.heroId),
+        }));
+        const result = await applyAutopilotSchedule(
+          {
+            feedId: feed.id,
+            publications: freshInputs,
+            plan: currentPlan,
+            cadencePlanId: selectedPlan,
+            insightsHours,
+            insightsAudienceCountry,
+            force: opts?.force,
+          },
+          { setSchedule, setFeedCadenceMeta },
+        );
+
+        setAutoStatus('ready');
+
+        if (!opts?.silent && result.scheduledCount > 0) {
+          const manualNote =
+            result.skippedManual > 0
+              ? ` · ${result.skippedManual} créneau(x) personnalisé(s) conservé(s)`
+              : '';
+          Alert.alert(
+            'Calendrier optimisé',
+            `${result.scheduledCount} publication(s) planifiée(s) · ${planMeta.label} · ${getInsightsAudienceLabel(insightsAudienceCountry)}${manualNote}`,
+          );
+        }
+      } catch (e) {
+        setAutoStatus('error');
+        if (!opts?.silent) {
+          throw e;
+        }
+      } finally {
+        autopilotRunningRef.current = false;
+      }
+    },
+    [
+      feed,
+      plan,
+      pendingCount,
+      publications,
+      selectedPlan,
+      insightsHours,
+      insightsAudienceCountry,
+      planMeta.label,
+      setSchedule,
+      setFeedCadenceMeta,
+    ],
+  );
+
+  const scheduleAutopilotDebounced = useCallback(
+    (delayMs = 500) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        void runAutopilot({ silent: true }).catch((e) => {
+          setAutoStatus('error');
+          if (__DEV__) {
+            console.warn('[FeedAI autopilot]', e);
+          }
+        });
+      }, delayMs);
+    },
+    [runAutopilot],
+  );
+
+  useEffect(() => {
+    if (!feed || !plan || pendingCount === 0) return;
+    if (!needsAutopilotRefresh(plan, autopilotFingerprint, pendingCount, heroIds)) {
+      if (plan.autoScheduledAt) setAutoStatus('ready');
+      return;
+    }
+
+    scheduleAutopilotDebounced(600);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [feed?.id, plan?.autoScheduleFingerprint, autopilotFingerprint, pendingCount, heroIds, scheduleAutopilotDebounced]);
+
+  const onSelectPlan = (planId: CadencePlanId) => {
+    setSelectedPlan(planId);
+    if (planId === 'launch') {
+      Alert.alert(
+        'Plan Lancement',
+        'Rythme dense (jusqu’à 5 posts / semaine). Le calendrier sera recalculé automatiquement.',
+        [{ text: 'OK', onPress: () => scheduleAutopilotDebounced(200) }],
+      );
+      return;
+    }
+    scheduleAutopilotDebounced(300);
+  };
+
+  const onInsightsChange = useCallback(
+    (dow: DayOfWeek, slot: InsightsTimeSlot | null) => {
+      setInsightsHour(dow, slot);
+      scheduleAutopilotDebounced(800);
+    },
+    [setInsightsHour, scheduleAutopilotDebounced],
+  );
+
+  const onAudienceChange = useCallback(
+    (code: Parameters<typeof setInsightsAudienceCountry>[0]) => {
+      setInsightsAudienceCountry(code);
+      scheduleAutopilotDebounced(400);
+    },
+    [setInsightsAudienceCountry, scheduleAutopilotDebounced],
+  );
+
+  const onClearInsights = useCallback(() => {
+    clearInsightsHours();
+    scheduleAutopilotDebounced(400);
+  }, [clearInsightsHours, scheduleAutopilotDebounced]);
+
+  const resetRowToAuto = async (heroId: string) => {
+    if (!feed) return;
+    clearManualOverride(feed.id, heroId);
+    await runAutopilot({ silent: true });
+  };
+
   if (!feed || !variant) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -102,23 +352,33 @@ export default function PublishGuideScreen() {
     );
   }
 
-  const plan = getPlan(feed.id);
   const postedCount = publications.filter((p) => plan.postedPhotoIds.includes(p.heroId)).length;
   const nextPub = publications.find((p) => !plan.postedPhotoIds.includes(p.heroId));
 
-  const onTogglePosted = (heroId: string) => {
+  const onTogglePosted = async (heroId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const current = usePublishStore.getState().plans[feed.id] ?? emptyPlan();
+    const wasPosted = current.postedPhotoIds.includes(heroId);
+    if (!wasPosted) {
+      await cancelPublicationReminders(current.schedules[heroId]);
+      const prev = current.schedules[heroId] ?? emptyPhotoSchedule();
+      setSchedule(feed.id, heroId, {
+        ...prev,
+        scheduledAt: null,
+        manualOverride: false,
+        reminderNotificationId: null,
+        publicationNotificationId: null,
+        notificationId: null,
+      });
+    }
     togglePosted(feed.id, heroId);
+    if (wasPosted) {
+      scheduleAutopilotDebounced(400);
+    }
   };
 
   const onSharePublication = async (row: PublicationRow) => {
-    if (row.isCarousel) {
-      await shareSlotPhotos(feed.photos, row.slot, row.slotIndex);
-    } else {
-      const photo = getPhotosForSlot(feed.photos, row.slot)[0];
-      if (!photo) throw new Error('Photo introuvable.');
-      await shareForInstagram(photo, row.slotIndex);
-    }
+    await openPublicationInInstagram(feed.photos, row.slot, row.slotIndex);
   };
 
   const openScheduler = (row: PublicationRow) => {
@@ -126,57 +386,123 @@ export default function PublishGuideScreen() {
     setPickerHeroId(row.heroId);
     setPickerIndex(row.slotIndex);
     setPickerIsCarousel(row.isCarousel);
-    setPickerDate(existing ? new Date(existing) : new Date(Date.now() + 3600_000));
+    setPickerDate(existing ? new Date(existing) : minPublicationDate());
+    if (Platform.OS === 'android') {
+      setAndroidPickerMode('date');
+    }
     setShowPicker(true);
   };
 
-  const confirmSchedule = async (date: Date) => {
+  const confirmSchedule = async (publicationAt: Date) => {
     if (!pickerHeroId) return;
     const prev = plan.schedules[pickerHeroId];
-    await cancelPostReminder(prev?.notificationId ?? null);
-    const notificationId = await schedulePostReminder(pickerIndex, date, pickerIsCarousel);
+    await cancelPublicationReminders(prev);
+
+    let ids: Pick<PhotoSchedule, 'reminderNotificationId' | 'publicationNotificationId'> = {
+      reminderNotificationId: null,
+      publicationNotificationId: null,
+    };
+    let notifWarning = '';
+    try {
+      ids = await schedulePublicationReminders(pickerIndex, publicationAt, pickerIsCarousel);
+    } catch (e) {
+      notifWarning =
+        e instanceof Error
+          ? `\n\nNotifications : ${e.message}`
+          : '\n\nNotifications non planifiées — autorise-les dans Réglages.';
+    }
+
     setSchedule(feed.id, pickerHeroId, {
-      scheduledAt: date.toISOString(),
-      notificationId,
+      scheduledAt: publicationAt.toISOString(),
+      manualOverride: true,
+      ...ids,
     });
+
+    const reminderAt = getReminderDate(publicationAt, REMINDER_HOURS_BEFORE_PUBLICATION);
     Alert.alert(
-      'Rappel planifié',
-      `Notification le ${date.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+      'Créneau personnalisé',
+      `Publication : ${formatScheduleFr(publicationAt)}\n${ids.reminderNotificationId ? `Push 1 h avant : ${formatScheduleFr(reminderAt)}` : 'Push 1 h avant : non planifié'}\nPush à l’heure : ${formatScheduleFr(publicationAt)}\n\nCe créneau ne sera plus modifié par le recalcul auto.${notifWarning}`,
     );
     setShowPicker(false);
     setPickerHeroId(null);
   };
 
   const onPickerChange = (event: DateTimePickerEvent, date?: Date) => {
-    if (Platform.OS === 'android') setShowPicker(false);
     if (event.type === 'dismissed' || !date) {
+      if (Platform.OS === 'android') {
+        setShowPicker(false);
+      }
       setPickerHeroId(null);
       return;
     }
-    setPickerDate(date);
     if (Platform.OS === 'android') {
-      void runAction(() => confirmSchedule(date));
+      if (androidPickerMode === 'date') {
+        const merged = new Date(date);
+        merged.setHours(pickerDate.getHours(), pickerDate.getMinutes(), 0, 0);
+        setPickerDate(merged);
+        setAndroidPickerMode('time');
+        return;
+      }
+      const merged = new Date(pickerDate);
+      merged.setHours(date.getHours(), date.getMinutes(), 0, 0);
+      setPickerDate(merged);
+      setShowPicker(false);
+      setAndroidPickerMode('date');
+      void runAction(() => confirmSchedule(merged));
+      return;
     }
+    setPickerDate(date);
   };
+
+  const estimateWeeks = planMeta.estimateWeeks(pendingCount || publications.length);
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.sub}>
-          FeedAI t’accompagne : ordre du feed, partage vers Instagram et rappels locaux. La publication
-          automatique nécessite un compte Pro + API Meta.
+          FeedAI planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque
+          créneau à tout moment.
         </Text>
 
-        {notificationsOk === false ? (
+        {notificationPerm && !notificationPerm.granted ? (
           <Pressable
             style={styles.warnCard}
-            onPress={() => void runAction(async () => setNotificationsOk(await ensureNotificationPermission()))}>
+            onPress={() => void runAction(requestNotifications)}>
             <Text style={styles.warnTitle}>Notifications désactivées</Text>
             <Text style={styles.warnBody}>
-              Appuie ici pour autoriser les rappels de publication (Réglages → FeedAI → Notifications).
+              {getNotificationBlockedMessage(notificationPerm)}
+            </Text>
+            <Text style={styles.warnCta}>
+              {notificationPerm.canAskAgain
+                ? 'Appuyer pour autoriser'
+                : 'Ouvrir les Réglages système'}
             </Text>
           </Pressable>
         ) : null}
+
+        <View style={styles.autoCard}>
+          <Text style={styles.autoTitle}>
+            {autoStatus === 'running'
+              ? 'Optimisation du calendrier…'
+              : autoStatus === 'error'
+                ? 'Calendrier auto — échec'
+                : 'Calendrier automatique'}
+          </Text>
+          <Text style={styles.autoBody}>
+            {autoStatus === 'running'
+              ? 'Calcul des meilleurs créneaux (plan, audience, Insights)…'
+              : autoStatus === 'error'
+                ? 'Le recalcul automatique a échoué. Utilise « Recalculer le calendrier » ci-dessous.'
+                : plan.autoScheduledAt
+                  ? `Dernière optimisation : ${formatScheduleFr(new Date(plan.autoScheduledAt))} · ${planMeta.label} · ${getInsightsAudienceLabel(insightsAudienceCountry)}`
+                  : `Plan ${planMeta.label} · audience ${getInsightsAudienceLabel(insightsAudienceCountry)}`}
+          </Text>
+          {manualOverrideCount > 0 ? (
+            <Text style={styles.autoMuted}>
+              {manualOverrideCount} créneau(x) personnalisé(s) — non modifiés par l’auto
+            </Text>
+          ) : null}
+        </View>
 
         <View style={styles.progressCard}>
           <Text style={styles.progressLabel}>Progression</Text>
@@ -185,12 +511,58 @@ export default function PublishGuideScreen() {
           </Text>
         </View>
 
+        <Text style={styles.section}>Rythme de publication</Text>
+        <Text style={styles.sectionHint}>
+          Le calendrier se met à jour tout seul quand tu changes de plan ou d’heures Insights. Les
+          créneaux que tu modifies restent inchangés.
+        </Text>
+
+        <View style={styles.planGrid}>
+          {CADENCE_PLANS.map((p) => {
+            const active = p.id === selectedPlan;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => onSelectPlan(p.id)}
+                style={[styles.planCard, active && styles.planCardActive]}>
+                <Text style={[styles.planLabel, active && styles.planLabelActive]}>{p.label}</Text>
+                <Text style={styles.planTagline}>{p.tagline}</Text>
+                <Text style={styles.planMeta}>{p.postsPerWeek}</Text>
+                <Text style={styles.planMeta}>{p.minGapLabel}</Text>
+                {p.id === DEFAULT_CADENCE_PLAN ? (
+                  <Text style={styles.planBadge}>Recommandé</Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.estimate}>
+          ~{estimateWeeks} sem. pour {pendingCount || publications.length} publication(s) restante(s)
+        </Text>
+
+        <InsightsHoursEditor
+          displayHours={displayInsightsHours}
+          customized={insightsCustomized}
+          audienceCountry={insightsAudienceCountry}
+          onAudienceCountryChange={onAudienceChange}
+          onChange={onInsightsChange}
+          onClear={onClearInsights}
+        />
+
+        <Button
+          title="Recalculer tout le calendrier"
+          variant="ghost"
+          disabled={busy || pendingCount === 0 || autoStatus === 'running'}
+          onPress={() => void runAction(() => runAutopilot({ silent: false, force: true }))}
+        />
+
         {nextPub ? (
           <Button
             title={
               nextPub.isCarousel
-                ? `Partager le carrousel ${nextPub.slotIndex + 1} (${nextPub.photoCount} photos)`
-                : `Partager la publication ${nextPub.slotIndex + 1}`
+                ? `Ouvrir le carrousel ${nextPub.slotIndex + 1} dans Instagram (${nextPub.photoCount} photos)`
+                : `Ouvrir la publication ${nextPub.slotIndex + 1} dans Instagram`
             }
             disabled={busy}
             onPress={() => void runAction(() => onSharePublication(nextPub))}
@@ -206,17 +578,16 @@ export default function PublishGuideScreen() {
           </Text>
         ))}
 
-        <Text style={styles.section}>Checklist publications</Text>
+        <Text style={styles.section}>Calendrier publications</Text>
         <View style={styles.list}>
           {publications.map((row) => {
             const posted = plan.postedPhotoIds.includes(row.heroId);
             const schedule = plan.schedules[row.heroId];
-            const scheduleLabel = schedule?.scheduledAt
-              ? new Date(schedule.scheduledAt).toLocaleString('fr-FR', {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                })
+            const publicationAt = schedule?.scheduledAt ? new Date(schedule.scheduledAt) : null;
+            const reminderAt = publicationAt
+              ? getReminderDate(publicationAt, REMINDER_HOURS_BEFORE_PUBLICATION)
               : null;
+            const isManual = Boolean(schedule?.manualOverride);
             const hero = getPhotosForSlot(feed.photos, row.slot)[0];
 
             return (
@@ -225,12 +596,7 @@ export default function PublishGuideScreen() {
                   onPress={() => onTogglePosted(row.heroId)}
                   style={[styles.check, posted && styles.checkDone]}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: posted }}
-                  accessibilityLabel={
-                    posted
-                      ? `Publication ${row.slotIndex + 1} publiée`
-                      : `Marquer publication ${row.slotIndex + 1} comme publiée`
-                  }>
+                  accessibilityState={{ checked: posted }}>
                   <Text style={[styles.checkMark, posted && styles.checkMarkDone]}>
                     {posted ? '✓' : ''}
                   </Text>
@@ -243,17 +609,36 @@ export default function PublishGuideScreen() {
                 )}
 
                 <View style={styles.meta}>
-                  <Text style={styles.rowTitle}>
-                    {row.isCarousel ? `Carrousel ${row.slotIndex + 1}` : `Publication ${row.slotIndex + 1}`}
-                  </Text>
+                  <View style={styles.rowTitleLine}>
+                    <Text style={styles.rowTitle}>
+                      {row.isCarousel ? `Carrousel ${row.slotIndex + 1}` : `Publication ${row.slotIndex + 1}`}
+                    </Text>
+                    {isManual ? (
+                      <Text style={styles.manualBadge}>Perso</Text>
+                    ) : publicationAt ? (
+                      <Text style={styles.autoBadge}>Auto</Text>
+                    ) : null}
+                  </View>
                   <Text style={styles.rowSub}>
                     {row.isCarousel ? `${row.photoCount} photos · ` : ''}
                     {posted ? 'Publiée sur Instagram' : 'À publier'}
                   </Text>
-                  {scheduleLabel ? (
-                    <Text style={styles.schedule}>Rappel : {scheduleLabel}</Text>
+                  {publicationAt ? (
+                    <>
+                      <Text style={styles.schedule}>Publication : {formatScheduleFr(publicationAt)}</Text>
+                      {reminderAt && schedule?.reminderNotificationId ? (
+                        <Text style={styles.scheduleMuted}>
+                          Push {REMINDER_HOURS_BEFORE_PUBLICATION} h avant : {formatScheduleFr(reminderAt)}
+                        </Text>
+                      ) : null}
+                      {schedule?.publicationNotificationId ? (
+                        <Text style={styles.scheduleMuted}>
+                          Push à l’heure : {formatScheduleFr(publicationAt)}
+                        </Text>
+                      ) : null}
+                    </>
                   ) : (
-                    <Text style={styles.scheduleMuted}>Pas de rappel</Text>
+                    <Text style={styles.scheduleMuted}>Planification en cours…</Text>
                   )}
                 </View>
 
@@ -261,11 +646,24 @@ export default function PublishGuideScreen() {
                   <Pressable
                     disabled={busy}
                     onPress={() => void runAction(() => onSharePublication(row))}>
-                    <Text style={styles.link}>Partager</Text>
+                    <Text style={styles.link}>Instagram</Text>
                   </Pressable>
-                  <Pressable disabled={busy} onPress={() => openScheduler(row)}>
-                    <Text style={styles.link}>Planifier</Text>
+                  {!posted ? (
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => openScheduler(row)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Modifier l’horaire de publication ${row.slotIndex + 1}`}>
+                    <Text style={styles.link}>Modifier</Text>
                   </Pressable>
+                  ) : null}
+                  {isManual && !posted ? (
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => void runAction(() => resetRowToAuto(row.heroId))}>
+                      <Text style={styles.linkMuted}>↺ Auto</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
             );
@@ -274,18 +672,22 @@ export default function PublishGuideScreen() {
 
         {showPicker && Platform.OS === 'ios' ? (
           <View style={styles.pickerSheet}>
+            <Text style={styles.pickerHint}>
+              Ajuste l’heure de publication — ce créneau sera marqué comme personnalisé (hors recalcul
+              auto).
+            </Text>
             <DateTimePicker
               value={pickerDate}
               mode="datetime"
-              minimumDate={new Date(Date.now() + 120_000)}
+              minimumDate={minPublicationDate()}
               onChange={onPickerChange}
               themeVariant="dark"
               display="spinner"
             />
             <Button
-              title="Confirmer le rappel"
+              title="Enregistrer ce créneau"
               disabled={busy}
-              onPress={() => void runAction(() => confirmSchedule(pickerDate), 'Rappel enregistré.')}
+              onPress={() => void runAction(() => confirmSchedule(pickerDate))}
             />
             <Button title="Annuler" variant="ghost" onPress={() => setShowPicker(false)} />
           </View>
@@ -295,8 +697,8 @@ export default function PublishGuideScreen() {
       {showPicker && Platform.OS === 'android' ? (
         <DateTimePicker
           value={pickerDate}
-          mode="datetime"
-          minimumDate={new Date(Date.now() + 120_000)}
+          mode={androidPickerMode}
+          minimumDate={minPublicationDate()}
           onChange={onPickerChange}
         />
       ) : null}
@@ -318,6 +720,31 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: theme.text.secondary,
   },
+  autoCard: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: theme.bg.card,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+    gap: 4,
+  },
+  autoTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: theme.accent.primary,
+  },
+  autoBody: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: theme.text.secondary,
+  },
+  autoMuted: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: theme.text.muted,
+    marginTop: 2,
+  },
   warnCard: {
     padding: 14,
     borderRadius: 12,
@@ -336,6 +763,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: theme.text.secondary,
+  },
+  warnCta: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: theme.accent.primary,
+    marginTop: 4,
   },
   progressCard: {
     padding: 16,
@@ -366,6 +799,56 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: theme.text.secondary,
     marginTop: 8,
+  },
+  sectionHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: theme.text.muted,
+    marginTop: -6,
+  },
+  planGrid: { gap: 10 },
+  planCard: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: theme.bg.card,
+    borderWidth: 1,
+    borderColor: theme.border,
+    gap: 4,
+  },
+  planCardActive: {
+    borderColor: theme.accent.primary,
+    backgroundColor: theme.bg.elevated,
+  },
+  planLabel: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 15,
+    color: theme.text.primary,
+  },
+  planLabelActive: {
+    color: theme.accent.primary,
+  },
+  planTagline: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: theme.text.secondary,
+  },
+  planMeta: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: theme.text.muted,
+  },
+  planBadge: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    color: theme.accent.secondary,
+    marginTop: 4,
+  },
+  estimate: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: theme.text.muted,
+    textAlign: 'center',
   },
   guideStep: {
     fontFamily: 'DMSans_400Regular',
@@ -411,10 +894,31 @@ const styles = StyleSheet.create({
   },
   thumb: { width: 48, height: 60, borderRadius: 6, backgroundColor: theme.bg.elevated },
   meta: { flex: 1, gap: 2 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowTitle: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 14,
     color: theme.text.primary,
+  },
+  manualBadge: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 10,
+    color: theme.accent.secondary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+  },
+  autoBadge: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 10,
+    color: theme.success,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: theme.success,
   },
   rowSub: {
     fontFamily: 'DMSans_400Regular',
@@ -431,11 +935,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: theme.text.muted,
   },
-  rowActions: { alignItems: 'flex-end', gap: 8, minWidth: 72 },
+  rowActions: { alignItems: 'flex-end', gap: 6, minWidth: 64 },
   link: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 13,
     color: theme.accent.primary,
+  },
+  linkMuted: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.muted,
   },
   pickerSheet: {
     marginTop: 8,
@@ -443,5 +952,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: theme.bg.card,
     gap: 10,
+  },
+  pickerHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: theme.text.secondary,
   },
 });

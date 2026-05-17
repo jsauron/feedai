@@ -13,6 +13,7 @@ export function Button({ title, variant = 'primary', onPress, style, textStyle, 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       style={({ pressed }) => [
         styles.base,
         variant === 'primary' && styles.primary,

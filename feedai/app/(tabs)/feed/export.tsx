@@ -140,7 +140,7 @@ export default function ExportScreen() {
                 <Pressable
                   onPress={() => void run(() => shareSinglePhoto(photo, index))}
                   disabled={busy}>
-                  <Text style={styles.link}>Partager</Text>
+                  <Text style={styles.link}>Ouvrir dans Instagram</Text>
                 </Pressable>
                 <Pressable
                   onPress={() =>

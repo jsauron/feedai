@@ -4,13 +4,10 @@ import base64
 import json
 import logging
 
-from openai import AsyncOpenAI
-
 from services.ai_router import AiTask, should_use_openai
 from services.caption_category import category_system_addon, normalize_category
 from services.caption_tone import apply_tone_to_captions, max_chars_for_tone, normalize_tone, tone_system_addon
 from services.feed_prompts import CAPTION_SYSTEM_PROMPT, build_caption_user_message
-from services.image_tokens import resize_for_openai
 from services.caption_sanitize import filter_captions, looks_like_meta_caption
 from services.local_captions import generate_local_captions
 
@@ -47,7 +44,9 @@ async def generate_captions(
 
     if not should_use_openai(AiTask.CAPTIONS, force=force_ai):
         logger.debug("captions: local (force_ai=%s)", force_ai)
-        return local[:3] if local else _fallback_captions(category)
+        return local[:3] if local else _fallback_captions(category, tone=tone)
+
+    from services.image_tokens import resize_for_openai
 
     compact = resize_for_openai(image_bytes)
     b64 = base64.b64encode(compact).decode("utf-8")
@@ -71,6 +70,7 @@ async def generate_captions(
 
     try:
         import os
+        from openai import AsyncOpenAI
 
         client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
         response = await client.chat.completions.create(
@@ -123,10 +123,10 @@ async def generate_captions(
     except Exception:
         logger.exception("caption generation failed, using local bank")
 
-    return local[:3] if local else _fallback_captions(category)
+    return local[:3] if local else _fallback_captions(category, tone=tone)
 
 
-def _fallback_captions(category: str) -> list[str]:
+def _fallback_captions(category: str, *, tone: str = "mood") -> list[str]:
     cat = (category or "lifestyle").lower()
     if cat == "landscape":
         raw = ["Horizon large, tête légère.", "Fin de journée calme.", "Un moment dehors."]
@@ -134,4 +134,4 @@ def _fallback_captions(category: str) -> list[str]:
         raw = ["Ce moment-là.", "Lumière douce, bonne humeur.", "Ici, maintenant."]
     else:
         raw = ["Un moment à garder.", "Simple comme ça.", "Ça méritait une photo."]
-    return apply_tone_to_captions(raw, "mood", category=cat)
+    return apply_tone_to_captions(raw, tone, category=cat)

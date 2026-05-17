@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -73,6 +73,20 @@ export default function StylesScreen() {
   }, [feedId, importPhotos.length, isReanalyze, router]);
 
   const currentStyle = getStyleById(selectedStyleId);
+  const recommendedStyleId = useMemo(() => {
+    const source = isReanalyze ? reanalyzeFeed?.photos ?? [] : [];
+    if (!source.length) return selectedStyleId;
+    const categories = source.map((p) => p.scores?.category ?? 'lifestyle');
+    const total = Math.max(1, categories.length);
+    const portraitLike = categories.filter((c) => c === 'portrait' || c === 'selfie').length / total;
+    const landscape = categories.filter((c) => c === 'landscape').length / total;
+    const detail = categories.filter((c) => c === 'detail').length / total;
+    if (landscape >= 0.45) return 'summer_europe';
+    if (portraitLike >= 0.5) return 'soft_luxury';
+    if (detail >= 0.35) return 'cinematic';
+    return 'natural_editorial';
+  }, [isReanalyze, reanalyzeFeed?.photos, selectedStyleId]);
+  const showRecommendation = isReanalyze && Boolean(reanalyzeFeed?.photos.length);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -81,17 +95,35 @@ export default function StylesScreen() {
           <Text style={styles.title}>{isReanalyze ? 'Ré-appliquer un style' : 'Style visuel'}</Text>
           <Text style={styles.sub}>
             {isReanalyze
-              ? `${photoCount} photo${photoCount > 1 ? 's' : ''} — choisis un preset, la direction artistique est intégrée automatiquement.`
-              : 'Un preset = retouche, scoring et ambiance. Aucun réglage supplémentaire à saisir.'}
+              ? `${photoCount} photo${photoCount > 1 ? 's' : ''} — choisis un preset et ajuste l’intensité avant de relancer le style.`
+              : 'Un preset = retouche, scoring et ambiance. Ajuste seulement l’intensité si tu veux un rendu plus discret ou plus marqué.'}
           </Text>
         </View>
 
-        <GradeIntensityPanel
-          styleId={selectedStyleId}
-          previewSourceUri={previewUri}
-          intensity={gradeIntensity}
-          onIntensityChange={setGradeIntensity}
-        />
+        {showRecommendation ? (
+          <View style={styles.recoCard}>
+            <Text style={styles.recoLabel}>Suggestion FeedAI</Text>
+            <Text style={styles.recoValue}>
+              {getStyleById(recommendedStyleId)?.emoji} {getStyleById(recommendedStyleId)?.name}
+            </Text>
+            <Text style={styles.recoHint}>
+              Basé sur les photos de ce feed. Tu peux évidemment choisir un autre rendu.
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.panelBlock}>
+          <GradeIntensityPanel
+            styleId={selectedStyleId}
+            previewSourceUri={previewUri}
+            intensity={gradeIntensity}
+            onIntensityChange={setGradeIntensity}
+          />
+          <Text style={styles.panelHint}>
+            Le style reste cohérent sur tout le feed, avec une adaptation photo par photo (lumière /
+            contraste) pour chaque post.
+          </Text>
+        </View>
 
         <View style={styles.list}>
           {VISUAL_STYLES.map((s) => (
@@ -99,6 +131,7 @@ export default function StylesScreen() {
               key={s.id}
               style={s}
               selected={s.id === selectedStyleId}
+              recommended={showRecommendation && s.id === recommendedStyleId}
               onPress={() => setStyleId(s.id)}
             />
           ))}
@@ -127,8 +160,8 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 24,
-    paddingBottom: 16,
-    gap: 10,
+    paddingBottom: 22,
+    gap: 14,
   },
   header: {
     paddingTop: SCREEN_TOP_GAP,
@@ -146,8 +179,41 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: theme.text.secondary,
   },
+  recoCard: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.card,
+    gap: 4,
+  },
+  recoLabel: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.muted,
+  },
+  recoValue: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 15,
+    color: theme.text.primary,
+  },
+  recoHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    color: theme.text.secondary,
+  },
+  panelBlock: {
+    gap: 8,
+  },
+  panelHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    color: theme.text.muted,
+  },
   list: {
-    gap: 10,
+    gap: 12,
   },
   footer: {
     paddingHorizontal: 24,

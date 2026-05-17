@@ -4,6 +4,7 @@ import io
 
 from PIL import Image
 
+from services.mono_selection import should_apply_monochrome
 from services.retouch_engine import apply_professional_retouch, parse_direction_hints
 from services.style_presets import get_style_preset
 
@@ -30,3 +31,22 @@ def test_retouch_produces_bytes():
     raw = _solid_jpeg(120, 90, 70)
     out = apply_professional_retouch(raw, "editorial_bw", "noir et blanc", "portrait")
     assert len(out) > 100
+
+
+def test_mix_styles_keep_saturated_photos_in_color():
+    raw = _solid_jpeg(220, 40, 35)
+    assert should_apply_monochrome(raw, "editorial_bw", category="portrait") is False
+    assert should_apply_monochrome(raw, "minimal_parisian", category="portrait") is False
+
+
+def test_force_all_mono_still_overrides_mix_thresholds():
+    raw = _solid_jpeg(220, 40, 35)
+    assert (
+        should_apply_monochrome(
+            raw,
+            "minimal_parisian",
+            artistic_direction="tout en noir et blanc",
+            category="portrait",
+        )
+        is True
+    )

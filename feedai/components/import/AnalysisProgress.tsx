@@ -1,4 +1,3 @@
-import { MotiView } from 'moti';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -121,10 +120,9 @@ export function AnalysisProgress({
           const done = i < activeStep;
           const active = i === activeStep;
           return (
-            <MotiView
+            <View
               key={step.label}
-              animate={{ opacity: done || active ? 1 : 0.45 }}
-              transition={{ type: 'timing', duration: 300 }}>
+              style={done || active ? styles.stepVisible : styles.stepMuted}>
               <View style={styles.stepRow}>
                 <Text style={[styles.bullet, active && styles.bulletActive, done && styles.bulletDone]}>
                   {done ? '✓' : active ? '◎' : '○'}
@@ -133,7 +131,7 @@ export function AnalysisProgress({
                   {active && progress.label ? progress.label : step.label}
                 </Text>
               </View>
-            </MotiView>
+            </View>
           );
         })}
       </View>
@@ -205,6 +203,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  stepVisible: {
+    opacity: 1,
+  },
+  stepMuted: {
+    opacity: 0.45,
+  },
   bullet: {
     width: 24,
     fontFamily: 'DMSans_600SemiBold',
@@ -245,6 +249,8 @@ const styles = StyleSheet.create({
   retry: {
     alignSelf: 'center',
     marginTop: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 100,

@@ -18,6 +18,8 @@ export function FeedVariantTab({ label, selected, onPress }: Props) {
 
 const styles = StyleSheet.create({
   tab: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 100,

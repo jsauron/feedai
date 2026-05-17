@@ -46,6 +46,7 @@ export type ApplyAutopilotParams = {
   cadencePlanId: CadencePlanId;
   insightsHours: InsightsHours;
   insightsAudienceCountry: InsightsAudienceCountryCode;
+  scheduleReminders?: boolean;
   /** Ignore les créneaux modifiés à la main. */
   force?: boolean;
 };
@@ -78,6 +79,7 @@ export async function applyAutopilotSchedule(
     cadencePlanId,
     insightsHours,
     insightsAudienceCountry,
+    scheduleReminders = true,
     force = false,
   } = params;
 
@@ -131,10 +133,12 @@ export async function applyAutopilotSchedule(
       reminderNotificationId: null as string | null,
       publicationNotificationId: null as string | null,
     };
-    try {
-      ids = await schedulePublicationReminders(pub.slotIndex, pubAt, pub.isCarousel);
-    } catch {
-      /* horaire enregistré même si les push ne sont pas autorisés */
+    if (scheduleReminders) {
+      try {
+        ids = await schedulePublicationReminders(pub.slotIndex, pubAt, pub.isCarousel);
+      } catch {
+        /* horaire enregistré même si les push ne sont pas autorisés */
+      }
     }
     deps.setSchedule(feedId, pub.heroId, {
       scheduledAt: pubAt.toISOString(),

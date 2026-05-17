@@ -5,6 +5,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+feedai/dist-web-qa/
 
 # Native
 *.orig.*

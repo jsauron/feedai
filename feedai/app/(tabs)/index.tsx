@@ -1,9 +1,10 @@
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeedGrid } from '@/components/feed/FeedGrid';
+import { Button } from '@/components/ui/Button';
 import { useScreenTopPadding } from '@/hooks/useScreenTopPadding';
 import { theme } from '@/constants/theme';
 import { useFeedStore } from '@/stores/feedStore';
@@ -34,6 +35,10 @@ export default function HomeScreen() {
   );
 
   const tabBarClearance = 56 + Math.max(insets.bottom, 8);
+  const openFeed = () => {
+    if (!feed) return;
+    router.push(`/(tabs)/feed/${feed.id}`);
+  };
 
   return (
     <View style={styles.safe}>
@@ -67,15 +72,14 @@ export default function HomeScreen() {
         {feed && variant ? (
           <View style={styles.feedBlock}>
             <Text style={styles.body}>
-              Ton dernier feed — appuie sur la grille pour l’ouvrir. Pour changer de style sans réimporter, utilise
-              l’étape Style ou le bouton ci-dessous.
+              Ton dernier feed est prêt. Ouvre-le pour éditer l’ordre, créer des carrousels et préparer la publication.
             </Text>
-            <FeedGrid
-              photos={feed.photos}
-              variant={variant}
-              scoreDisplay="hidden"
-              onSlotPress={() => router.push(`/(tabs)/feed/${feed.id}`)}
-            />
+            <View style={styles.feedPreviewWrap}>
+              <FeedGrid photos={feed.photos} variant={variant} scoreDisplay="hidden" onSlotPress={openFeed} />
+              <View style={styles.feedOverlay} pointerEvents="box-none">
+                <Button title="Ouvrir ce feed" style={styles.feedOverlayButton} onPress={openFeed} />
+              </View>
+            </View>
           </View>
         ) : (
           <Text style={styles.body}>
@@ -86,23 +90,24 @@ export default function HomeScreen() {
 
         {feed ? (
           <View style={styles.ctaRow}>
-            <Pressable
+            <Button
+              title="Ré-appliquer un style"
+              variant="ghost"
               style={styles.ctaSecondary}
-              onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
-              <Text style={styles.ctaSecondaryText}>Ré-appliquer un style</Text>
-            </Pressable>
-            <Link href="/(tabs)/import" asChild>
-              <Pressable style={styles.cta}>
-                <Text style={styles.ctaText}>Nouveau feed</Text>
-              </Pressable>
-            </Link>
+              onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}
+            />
+            <Button
+              title="Nouveau feed"
+              style={styles.cta}
+              onPress={() => router.push('/(tabs)/import')}
+            />
           </View>
         ) : (
-          <Link href="/(tabs)/import" asChild>
-            <Pressable style={styles.cta}>
-              <Text style={styles.ctaText}>Commencer</Text>
-            </Pressable>
-          </Link>
+          <Button
+            title="Commencer"
+            style={styles.cta}
+            onPress={() => router.push('/(tabs)/import')}
+          />
         )}
       </ScrollView>
     </View>
@@ -125,7 +130,6 @@ const styles = StyleSheet.create({
   kicker: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 13,
-    letterSpacing: 2,
     color: theme.accent.primary,
     textTransform: 'uppercase',
   },
@@ -141,7 +145,9 @@ const styles = StyleSheet.create({
   },
   step: {
     flex: 1,
+    minHeight: 56,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: 10,
     backgroundColor: theme.bg.card,
@@ -162,6 +168,20 @@ const styles = StyleSheet.create({
   feedBlock: {
     gap: 12,
   },
+  feedPreviewWrap: {
+    position: 'relative',
+  },
+  feedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10,10,10,0.44)',
+  },
+  feedOverlayButton: {
+    minHeight: 46,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+  },
   body: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 16,
@@ -174,27 +194,8 @@ const styles = StyleSheet.create({
   },
   cta: {
     alignSelf: 'flex-start',
-    backgroundColor: theme.accent.primary,
-    paddingVertical: 14,
-    paddingHorizontal: 22,
-    borderRadius: 100,
-  },
-  ctaText: {
-    fontFamily: 'DMSans_600SemiBold',
-    color: theme.bg.primary,
-    fontSize: 15,
   },
   ctaSecondary: {
     alignSelf: 'flex-start',
-    paddingVertical: 14,
-    paddingHorizontal: 22,
-    borderRadius: 100,
-    borderWidth: 1,
-    borderColor: theme.accent.primary,
-  },
-  ctaSecondaryText: {
-    fontFamily: 'DMSans_600SemiBold',
-    color: theme.accent.primary,
-    fontSize: 15,
   },
 });

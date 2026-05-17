@@ -1,4 +1,3 @@
-import { MotiView } from 'moti';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { theme } from '@/constants/theme';
@@ -18,17 +17,9 @@ function LoadingDots() {
   return (
     <View style={styles.dots} accessibilityLabel="Chargement">
       {[0, 1, 2].map((i) => (
-        <MotiView
+        <View
           key={i}
-          from={{ opacity: 0.25, scale: 0.75 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{
-            type: 'timing',
-            duration: 520,
-            delay: i * 160,
-            loop: true,
-          }}
-          style={styles.dot}
+          style={[styles.dot, i === 1 && styles.dotMiddle]}
         />
       ))}
     </View>
@@ -36,15 +27,7 @@ function LoadingDots() {
 }
 
 function AmbientGlow() {
-  return (
-    <MotiView
-      pointerEvents="none"
-      from={{ opacity: 0.2, scale: 0.85 }}
-      animate={{ opacity: 0.55, scale: 1.15 }}
-      transition={{ type: 'timing', duration: 2200, loop: true }}
-      style={styles.glow}
-    />
-  );
+  return <View pointerEvents="none" style={styles.glow} />;
 }
 
 export function BrandedLoader({
@@ -58,19 +41,12 @@ export function BrandedLoader({
     <View style={[fullScreen ? styles.screen : styles.inline, style]}>
       <AmbientGlow />
       <View style={styles.logoCluster}>
-        <MotiView
-          style={styles.ringWrap}
-          from={{ rotate: '0deg' }}
-          animate={{ rotate: '360deg' }}
-          transition={{ type: 'timing', duration: 2400, loop: true }}>
+        <View style={styles.ringWrap}>
           <View style={styles.ring} />
-        </MotiView>
-        <MotiView
-          from={{ opacity: 0, translateY: 12 }}
-          animate={{ opacity: 1, translateY: 0 }}
-          transition={{ type: 'timing', duration: 500 }}>
+        </View>
+        <View>
           <FeedAILogo variant="grid" size={useSystemFonts ? 'landing' : 'lg'} />
-        </MotiView>
+        </View>
       </View>
 
       <LoadingDots />
@@ -135,12 +111,15 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4,
     backgroundColor: theme.accent.primary,
+    opacity: 0.42,
+  },
+  dotMiddle: {
+    opacity: 1,
   },
   message: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 15,
     color: theme.text.primary,
-    letterSpacing: 0.3,
   },
   subMessage: {
     fontFamily: 'DMSans_400Regular',

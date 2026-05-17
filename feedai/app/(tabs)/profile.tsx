@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +13,12 @@ import { signOut } from '@/lib/auth-oauth';
 import { getFeedDisplayName } from '@/lib/feed-display-name';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
+import {
+  clearProfileAvatarOverride,
+  getProfileAvatarOverride,
+  pickAndPersistProfileAvatar,
+} from '@/lib/profile-avatar';
+import { getConnectedUserProfile } from '@/lib/user-profile';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePublishStore } from '@/stores/publishStore';
 import { useUserStore } from '@/stores/userStore';
@@ -25,9 +32,30 @@ export default function ProfileScreen() {
   const removeFeed = useFeedStore((s) => s.removeFeed);
   const renameFeed = useFeedStore((s) => s.renameFeed);
   const [signingOut, setSigningOut] = useState(false);
+  const [avatarOverrideUri, setAvatarOverrideUri] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
 
-  const email = user?.email ?? session?.user?.email;
+  const accountUser = user ?? session?.user ?? null;
+  const account = getConnectedUserProfile(accountUser, avatarOverrideUri);
+  const hasCustomAvatar = Boolean(avatarOverrideUri);
+  const hasAvatar = Boolean(account.avatarUrl);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!accountUser?.id) {
+      setAvatarOverrideUri(null);
+      return;
+    }
+
+    void getProfileAvatarOverride(accountUser.id).then((uri) => {
+      if (!cancelled) setAvatarOverrideUri(uri);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accountUser?.id]);
 
   const confirmDeleteFeed = (feedId: string, label: string) => {
     Alert.alert(
@@ -64,6 +92,39 @@ export default function ProfileScreen() {
     }
   };
 
+  const handlePickAvatar = async () => {
+    if (!accountUser?.id || avatarBusy) return;
+    setAvatarBusy(true);
+    try {
+      const uri = await pickAndPersistProfileAvatar(accountUser.id);
+      if (uri) {
+        setAvatarOverrideUri(uri);
+      }
+    } catch (e) {
+      Alert.alert('Photo de profil', e instanceof Error ? e.message : 'Impossible de modifier la photo.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const confirmResetAvatar = () => {
+    if (!accountUser?.id || !hasCustomAvatar) return;
+    Alert.alert(
+      'Revenir à la photo du compte ?',
+      'La photo choisie dans FeedAI sera retirée. Si Google ou Meta fournit une photo, elle sera à nouveau affichée.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Retirer',
+          style: 'destructive',
+          onPress: () => {
+            void clearProfileAvatarOverride(accountUser.id).then(() => setAvatarOverrideUri(null));
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -71,8 +132,19 @@ export default function ProfileScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Mon compte</Text>
-          {email ? (
-            <Text style={styles.email}>{email}</Text>
+          {session ? (
+            <View style={styles.accountRow}>
+              <ProfileAvatar uri={account.avatarUrl} initials={account.initials} />
+              <View style={styles.accountCopy}>
+                <Text style={styles.accountName}>
+                  {account.displayName ?? account.email ?? 'Compte FeedAI'}
+                </Text>
+                {account.email ? <Text style={styles.email}>{account.email}</Text> : null}
+                {account.providerLabel ? (
+                  <Text style={styles.provider}>Connecté avec {account.providerLabel}</Text>
+                ) : null}
+              </View>
+            </View>
           ) : (
             <Text style={styles.body}>
               Connecte-toi pour synchroniser tes feeds plus tard (cloud Supabase).
@@ -94,12 +166,34 @@ export default function ProfileScreen() {
               />
             </>
           ) : (
-            <Button
-              title={signingOut ? 'Déconnexion…' : 'Se déconnecter'}
-              variant="ghost"
-              disabled={signingOut}
-              onPress={() => void handleSignOut()}
-            />
+            <View style={styles.avatarActions}>
+              <Button
+                title={
+                  avatarBusy
+                    ? 'Ouverture…'
+                    : hasAvatar
+                      ? 'Modifier la photo'
+                      : 'Ajouter une photo'
+                }
+                variant="ghost"
+                disabled={avatarBusy}
+                onPress={() => void handlePickAvatar()}
+              />
+              {hasCustomAvatar ? (
+                <Pressable
+                  style={styles.resetAvatarButton}
+                  onPress={confirmResetAvatar}
+                  disabled={avatarBusy}>
+                  <Text style={styles.resetAvatarText}>Utiliser la photo du compte connecté</Text>
+                </Pressable>
+              ) : null}
+              <Button
+                title={signingOut ? 'Déconnexion…' : 'Se déconnecter'}
+                variant="ghost"
+                disabled={signingOut}
+                onPress={() => void handleSignOut()}
+              />
+            </View>
           )}
 
           {!isSupabaseConfigured ? (
@@ -137,19 +231,25 @@ export default function ProfileScreen() {
                     </Text>
                   </Pressable>
                   <View style={styles.rowActions}>
-                    <Pressable onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
+                    <Pressable
+                      style={styles.rowAction}
+                      onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
                       <Text style={styles.link}>Ouvrir</Text>
                     </Pressable>
                     <Pressable
+                      style={styles.rowAction}
                       onPress={() =>
                         setRenameTarget({ id: feed.id, name: feed.name ?? '' })
                       }>
                       <Text style={styles.link}>Renommer</Text>
                     </Pressable>
-                    <Pressable onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
+                    <Pressable
+                      style={styles.rowAction}
+                      onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
                       <Text style={styles.link}>Style</Text>
                     </Pressable>
                     <Pressable
+                      style={styles.rowAction}
                       onPress={() => confirmDeleteFeed(feed.id, displayName)}>
                       <Text style={styles.linkDanger}>Supprimer</Text>
                     </Pressable>
@@ -170,6 +270,34 @@ export default function ProfileScreen() {
         onClose={() => setRenameTarget(null)}
       />
     </SafeAreaView>
+  );
+}
+
+function ProfileAvatar({ uri, initials }: { uri: string | null; initials: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
+  if (uri && !failed) {
+    return (
+      <View style={styles.avatar}>
+        <Image
+          source={{ uri }}
+          style={styles.avatarImage}
+          contentFit="cover"
+          transition={120}
+          onError={() => setFailed(true)}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.avatarFallback}>
+      <Text style={styles.avatarInitials}>{initials}</Text>
+    </View>
   );
 }
 
@@ -194,10 +322,72 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: theme.text.primary,
   },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  accountCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  avatar: {
+    width: 58,
+    height: 58,
+    borderRadius: 100,
+    overflow: 'hidden',
+    backgroundColor: theme.bg.elevated,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarFallback: {
+    width: 58,
+    height: 58,
+    borderRadius: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.bg.elevated,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+  },
+  avatarInitials: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 18,
+    color: theme.accent.secondary,
+  },
+  accountName: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 16,
+    color: theme.text.primary,
+  },
   email: {
     fontFamily: 'DMSans_500Medium',
-    fontSize: 14,
+    fontSize: 13,
     color: theme.accent.secondary,
+  },
+  provider: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: theme.text.muted,
+  },
+  avatarActions: {
+    gap: 8,
+  },
+  resetAvatarButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  resetAvatarText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 13,
+    color: theme.text.muted,
+    textAlign: 'center',
   },
   body: {
     fontFamily: 'DMSans_400Regular',
@@ -245,7 +435,12 @@ const styles = StyleSheet.create({
   rowActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 8,
+  },
+  rowAction: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingRight: 6,
   },
   link: {
     fontFamily: 'DMSans_600SemiBold',

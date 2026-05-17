@@ -11,6 +11,8 @@ import { usePhotoStore } from '@/stores/photoStore';
 export default function ImportScreen() {
   const router = useRouter();
   const photos = usePhotoStore((s) => s.photos);
+  const isCompressing = usePhotoStore((s) => s.isCompressing);
+  const clearPhotos = usePhotoStore((s) => s.clearPhotos);
 
   const onContinue = () => {
     if (photos.length === 0) {
@@ -20,16 +22,40 @@ export default function ImportScreen() {
     router.push('/(tabs)/styles');
   };
 
+  const onClearGrid = () => {
+    if (photos.length === 0 || isCompressing) return;
+    Alert.alert(
+      'Vider la grille ?',
+      'Les photos seront retirées de la sélection FeedAI (elles restent dans ta galerie).',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Vider',
+          style: 'destructive',
+          onPress: () => clearPhotos(),
+        },
+      ],
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Text style={styles.title}>Importer</Text>
-        <Text style={styles.sub}>Sélection multiple, compression 1200px / qualité 0.7 côté client.</Text>
+        <Text style={styles.sub}>
+          Choisis tes photos depuis la galerie. FeedAI les prépare localement avant l’analyse.
+        </Text>
       </View>
       <View style={styles.body}>
         <PhotoPicker />
       </View>
       <View style={styles.footer}>
+        <Button
+          title="Vider la grille"
+          variant="ghost"
+          onPress={onClearGrid}
+          disabled={photos.length === 0 || isCompressing}
+        />
         <Button
           title={photos.length ? `Choisir un style (${photos.length})` : 'Choisir un style'}
           onPress={onContinue}
@@ -65,5 +91,6 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   footer: {
     paddingVertical: 16,
+    gap: 10,
   },
 });

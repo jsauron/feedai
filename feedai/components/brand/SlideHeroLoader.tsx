@@ -1,4 +1,3 @@
-import { MotiView } from 'moti';
 import { Dimensions, StyleSheet, View } from 'react-native';
 
 import { feedGridCellHeight, feedGridColumnWidth } from '@/constants/instagram';
@@ -21,12 +20,7 @@ function ShimmerBlock({
   style?: object;
 }) {
   return (
-    <MotiView
-      from={{ opacity: 0.35 }}
-      animate={{ opacity: 0.85 }}
-      transition={{ type: 'timing', duration: 900, delay, loop: true }}
-      style={[styles.block, { width, height }, style]}
-    />
+    <View style={[styles.block, { width, height, opacity: delay ? 0.68 : 0.82 }, style]} />
   );
 }
 
@@ -53,15 +47,11 @@ function StylePreview() {
 function ReadyPreview() {
   return (
     <View style={styles.readyWrap}>
-      <MotiView
-        from={{ scale: 0.92, opacity: 0.5 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'timing', duration: 1200, loop: true }}
-        style={styles.readyRing}>
+      <View style={styles.readyRing}>
         <View style={styles.readyInner}>
           <ShimmerBlock width={48} height={48} delay={0} style={styles.readyIcon} />
         </View>
-      </MotiView>
+      </View>
       <ShimmerBlock width={WIDTH * 0.7} height={14} delay={200} style={styles.readyBar} />
     </View>
   );

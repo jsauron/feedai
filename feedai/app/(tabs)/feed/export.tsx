@@ -91,7 +91,7 @@ export default function ExportScreen() {
 
         <View style={styles.actions}>
           <Button
-            title="Guide publication Instagram"
+            title="Planifier mes publications Instagram"
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
@@ -138,11 +138,13 @@ export default function ExportScreen() {
               </View>
               <View style={styles.photoActions}>
                 <Pressable
+                  style={styles.photoAction}
                   onPress={() => void run(() => shareSinglePhoto(photo, index))}
                   disabled={busy}>
                   <Text style={styles.link}>Ouvrir dans Instagram</Text>
                 </Pressable>
                 <Pressable
+                  style={styles.photoAction}
                   onPress={() =>
                     void run(() => savePhotoToLibrary(photo), 'Photo enregistrée.')
                   }
@@ -249,7 +251,11 @@ const styles = StyleSheet.create({
   },
   photoActions: {
     alignItems: 'flex-end',
-    gap: 6,
+    gap: 2,
+  },
+  photoAction: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   link: {
     fontFamily: 'DMSans_500Medium',

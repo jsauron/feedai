@@ -13,11 +13,11 @@ STYLE_ARTISTIC_DIRECTIONS: dict[str, str] = {
         "Édito naturel : couleurs vraies, lumière magazine sans filtre lourd, authenticité premium."
     ),
     "soft_luxury": (
-        "Luxe doux : tons crème et doré, lumière enveloppante, peau lumineuse, "
-        "grain fin type campagne parfum."
+        "Luxe doux : tons crème et doré, lumière enveloppante, hautes lumières "
+        "soyeuses, grain fin type campagne parfum."
     ),
     "summer_europe": (
-        "Méditerranée ensoleillée : bleus chauds, peau dorée, saturation généreuse, "
+        "Méditerranée ensoleillée : bleus chauds, lumière dorée, saturation généreuse, "
         "mood vacances Côte d'Azur."
     ),
     "sport_minimal": (

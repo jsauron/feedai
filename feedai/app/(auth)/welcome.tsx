@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { MotiView } from 'moti';
 import { useRef, useState } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -91,13 +90,6 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.landingHero}>
-        <MotiView
-          from={{ opacity: 0.25, scale: 0.88 }}
-          animate={{ opacity: 0.5, scale: 1.12 }}
-          transition={{ type: 'timing', duration: 2400, loop: true }}
-          style={styles.glow}
-          pointerEvents="none"
-        />
         <FeedAILogo variant="grid" size="landing" />
         <Text style={styles.heroTagline}>Ton feed Instagram, stylisé</Text>
       </View>
@@ -164,20 +156,11 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     minHeight: 248,
   },
-  glow: {
-    position: 'absolute',
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: theme.accent.primary,
-    opacity: 0.12,
-  },
   heroTagline: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 15,
     color: theme.text.secondary,
     marginTop: 4,
-    letterSpacing: 0.3,
   },
   pager: {
     flexGrow: 0,

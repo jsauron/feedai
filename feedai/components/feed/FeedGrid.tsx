@@ -36,6 +36,10 @@ const DROP_HIT_PADDING = 18;
 export type ScoreDisplayMode = 'hidden' | 'compact' | 'full';
 
 type CellLayout = { x: number; y: number; width: number; height: number };
+type ReorderHint = {
+  axis: 'horizontal' | 'vertical';
+  side: 'before' | 'after';
+};
 
 type GhostSession = {
   /** Index slot grille, ou -1 si photo exclue (hors grille). */
@@ -58,6 +62,7 @@ type Props = {
   scoreDisplay?: ScoreDisplayMode;
   onReorderSlots?: (fromSlotIndex: number, toSlotIndex: number) => void;
   onCarouselMerge?: (sourceSlotIndex: number, targetSlotIndex: number) => void;
+  onSplitCarouselRequest?: (slotIndex: number) => void;
   onDragActiveChange?: (active: boolean) => void;
   onAuthorizeExcluded?: (photoId: string) => void;
   onExcludedPress?: (photoId: string) => void;
@@ -81,6 +86,7 @@ export function FeedGrid({
   scoreDisplay = 'hidden',
   onReorderSlots,
   onCarouselMerge,
+  onSplitCarouselRequest,
   onDragActiveChange,
   onAuthorizeExcluded,
   onExcludedPress,
@@ -152,7 +158,6 @@ export function FeedGrid({
       const session = sessionRef.current;
       if (!session) return;
 
-      measureGridInWindow();
       const localX = absoluteX - gridWindowRef.current.x;
       const localY = absoluteY - gridWindowRef.current.y;
       const target = findSlotAtPoint(localX, localY);
@@ -350,6 +355,16 @@ export function FeedGrid({
 
   const dragEnabled = Boolean(onReorderSlots || onCarouselMerge);
   const excludedDragEnabled = Boolean(onExcludedDropOnSlot);
+  const reorderHint = useMemo<ReorderHint | null>(() => {
+    if (draggingIndex === null || hoverIndex === null || mergeHover) return null;
+    if (draggingIndex === hoverIndex) return null;
+    const sourceRow = Math.floor(draggingIndex / COLS);
+    const targetRow = Math.floor(hoverIndex / COLS);
+    return {
+      axis: sourceRow === targetRow ? 'horizontal' : 'vertical',
+      side: draggingIndex < hoverIndex ? 'after' : 'before',
+    };
+  }, [draggingIndex, hoverIndex, mergeHover]);
 
   return (
     <View style={styles.root}>
@@ -372,10 +387,12 @@ export function FeedGrid({
             isHoverTarget={hoverIndex === index && draggingIndex !== null && draggingIndex !== index}
             mergeHover={mergeHover && hoverIndex === index}
             reorderHover={hoverIndex === index && !mergeHover && draggingIndex !== index}
+            reorderHint={hoverIndex === index ? reorderHint : null}
             onLayoutCell={(layout) => {
               layoutsRef.current.set(index, layout);
             }}
             onPress={onSlotPress}
+            onSplitCarouselRequest={onSplitCarouselRequest}
             onDragStart={() => beginDrag(index)}
             onDragMove={updateHoverFromAbsolute}
             onDragEnd={finishDrag}
@@ -628,8 +645,10 @@ type CellProps = {
   isHoverTarget: boolean;
   mergeHover: boolean;
   reorderHover: boolean;
+  reorderHint: ReorderHint | null;
   onLayoutCell: (layout: CellLayout) => void;
   onPress?: (slotIndex: number, heroPhotoId: string) => void;
+  onSplitCarouselRequest?: (slotIndex: number) => void;
   onDragStart: () => void;
   onDragMove: (absoluteX: number, absoluteY: number) => void;
   onDragEnd: (absoluteX: number, absoluteY: number) => void;
@@ -657,8 +676,10 @@ function DraggableFeedSlotCell({
   isHoverTarget,
   mergeHover,
   reorderHover,
+  reorderHint,
   onLayoutCell,
   onPress,
+  onSplitCarouselRequest,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -679,6 +700,10 @@ function DraggableFeedSlotCell({
   const handleTap = () => {
     if (dragActiveRef.current) return;
     onPress?.(slotIndex, hero.id);
+  };
+  const handleSplitPress = () => {
+    if (dragActiveRef.current || !isCarousel) return;
+    onSplitCarouselRequest?.(slotIndex);
   };
 
   const onInteractionEndIfIdle = () => {
@@ -738,6 +763,8 @@ function DraggableFeedSlotCell({
   const a11yLabel = isCarousel
     ? `Carrousel ${slotIndex + 1}, ${slotPhotos.length} photos`
     : `Publication ${slotIndex + 1}`;
+  const reorderGapStyle = getReorderGapStyle(reorderHover, reorderHint);
+  const reorderInsertionStyle = getReorderInsertionStyle(reorderHint);
 
   return (
     <GestureDetector gesture={gesture}>
@@ -757,6 +784,7 @@ function DraggableFeedSlotCell({
         style={[
           styles.cell,
           { width: columnWidth, height: cellHeight },
+          reorderGapStyle,
           selected && styles.cellSelected,
           isDragging && styles.cellDragging,
           gridDragging && !isDragging && !isHoverTarget && styles.cellDimmed,
@@ -770,20 +798,38 @@ function DraggableFeedSlotCell({
           contentFit="cover"
         />
         {isCarousel ? (
-          <View style={styles.carouselBadge} pointerEvents="none">
-            <Text style={styles.carouselText}>⧉ {slotPhotos.length}</Text>
-          </View>
+          <>
+            <View style={styles.carouselBadge} pointerEvents="none">
+              <Text style={styles.carouselText}>⧉ {slotPhotos.length}</Text>
+            </View>
+            {onSplitCarouselRequest ? (
+              <Pressable
+                style={styles.splitBadgeButton}
+                onPress={handleSplitPress}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Scinder le carrousel ${slotIndex + 1}`}>
+                <Text style={styles.splitBadgeText}>Scinder</Text>
+              </Pressable>
+            ) : null}
+          </>
         ) : null}
         {mergeHover ? (
           <View style={styles.dropOverlay} pointerEvents="none">
+            <View style={styles.mergePlusBadge}>
+              <Text style={styles.mergePlusText}>+</Text>
+            </View>
             <Text style={styles.dropOverlayText}>
-              {isCarousel ? '+ Fin carrousel' : '↗ Carrousel'}
+              {isCarousel ? 'Ajouter à la fin du carrousel' : 'Créer un carrousel ici'}
             </Text>
           </View>
         ) : null}
         {reorderHover ? (
           <View style={styles.reorderOverlay} pointerEvents="none">
-            <Text style={styles.reorderOverlayText}>↕ Déplacer ici</Text>
+            <Text style={styles.reorderOverlayText}>Déposer ici</Text>
+            <View style={[styles.reorderInsertionRail, reorderInsertionStyle]}>
+              <Text style={styles.reorderInsertionLabel}>Insertion</Text>
+            </View>
           </View>
         ) : null}
         {showOrder ? (
@@ -800,6 +846,35 @@ function DraggableFeedSlotCell({
       </View>
     </GestureDetector>
   );
+}
+
+function getReorderGapStyle(
+  reorderHover: boolean,
+  reorderHint: ReorderHint | null,
+): { marginLeft?: number; marginRight?: number; marginTop?: number; marginBottom?: number } | null {
+  if (!reorderHover || !reorderHint) return null;
+  const gap = Math.max(GAP, 10);
+  if (reorderHint.axis === 'horizontal') {
+    return reorderHint.side === 'before' ? { marginLeft: gap } : { marginRight: gap };
+  }
+  return reorderHint.side === 'before' ? { marginTop: gap } : { marginBottom: gap };
+}
+
+function getReorderInsertionStyle(
+  reorderHint: ReorderHint | null,
+): { left?: number; right?: number; top?: number; bottom?: number; width?: number; height?: number } {
+  const edgeOffset = 4;
+  if (!reorderHint) {
+    return { top: edgeOffset, bottom: edgeOffset, right: edgeOffset, width: 4 };
+  }
+  if (reorderHint.axis === 'horizontal') {
+    return reorderHint.side === 'before'
+      ? { top: edgeOffset, bottom: edgeOffset, left: edgeOffset, width: 4 }
+      : { top: edgeOffset, bottom: edgeOffset, right: edgeOffset, width: 4 };
+  }
+  return reorderHint.side === 'before'
+    ? { left: edgeOffset, right: edgeOffset, top: edgeOffset, height: 4 }
+    : { left: edgeOffset, right: edgeOffset, bottom: edgeOffset, height: 4 };
 }
 
 const styles = StyleSheet.create({
@@ -834,6 +909,11 @@ const styles = StyleSheet.create({
   cellReorderTarget: {
     borderWidth: 2,
     borderColor: theme.accent.primary,
+    shadowColor: theme.accent.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 4,
   },
   cellMergeTarget: {
     borderWidth: 2,
@@ -851,7 +931,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 100,
     elevation: 12,
-    shadowColor: '#000',
+    shadowColor: theme.bg.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.45,
     shadowRadius: 12,
@@ -890,11 +970,48 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: theme.text.primary,
   },
-  dropOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(201, 169, 110, 0.32)',
+  splitBadgeButton: {
+    position: 'absolute',
+    right: 6,
+    top: 28,
+    minHeight: 24,
+    minWidth: 52,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+    backgroundColor: 'rgba(10,10,10,0.78)',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  splitBadgeText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 10,
+    color: theme.text.primary,
+  },
+  dropOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(201, 169, 110, 0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  mergePlusBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: 'rgba(10,10,10,0.45)',
+    backgroundColor: 'rgba(201, 169, 110, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mergePlusText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 22,
+    lineHeight: 24,
+    color: theme.bg.primary,
   },
   dropOverlayText: {
     fontFamily: 'DMSans_600SemiBold',
@@ -905,7 +1022,7 @@ const styles = StyleSheet.create({
   },
   reorderOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(201, 169, 110, 0.18)',
+    backgroundColor: 'rgba(201, 169, 110, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -914,6 +1031,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: theme.accent.primary,
     textAlign: 'center',
+  },
+  reorderInsertionRail: {
+    position: 'absolute',
+    borderRadius: 12,
+    backgroundColor: theme.accent.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 4,
+    minHeight: 4,
+    shadowColor: theme.accent.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  reorderInsertionLabel: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 9,
+    color: theme.bg.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
   },
   scoreBadge: {
     position: 'absolute',
@@ -983,7 +1123,6 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 12,
     color: theme.text.primary,
-    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   excludedReason: {

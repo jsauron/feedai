@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -59,7 +60,7 @@ const GUIDE_STEPS = [
   'FeedAI génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
   '« Ouvrir dans Instagram » copie la légende puis ouvre la feuille de partage.',
   'Coche chaque publication une fois qu’elle est en ligne.',
-  `2 notifications push par post : ${REMINDER_HOURS_BEFORE_PUBLICATION} h avant + à l’heure exacte.`,
+  `Rappels optionnels : ${REMINDER_HOURS_BEFORE_PUBLICATION} h avant + à l’heure exacte quand le toggle est activé.`,
 ];
 
 function minPublicationDate(): Date {
@@ -84,6 +85,7 @@ export default function PublishGuideScreen() {
   const togglePosted = usePublishStore((s) => s.togglePosted);
   const setSchedule = usePublishStore((s) => s.setSchedule);
   const setFeedCadenceMeta = usePublishStore((s) => s.setFeedCadenceMeta);
+  const setFeedRemindersEnabled = usePublishStore((s) => s.setFeedRemindersEnabled);
   const clearManualOverride = usePublishStore((s) => s.clearManualOverride);
   const insightsHours = usePublishStore((s) => s.insightsHours);
   const insightsAudienceCountry = usePublishStore((s) => s.insightsAudienceCountry);
@@ -123,6 +125,7 @@ export default function PublishGuideScreen() {
   const heroIds = useMemo(() => publications.map((p) => p.heroId), [publications]);
   const feedPlan = usePublishStore((s) => (feed?.id ? s.plans[feed.id] : undefined));
   const plan = feedPlan ?? emptyPlan();
+  const remindersEnabled = plan.remindersEnabled ?? true;
 
   const displayInsightsHours = useMemo(
     () => getEditorInsightsHours(insightsHours, insightsAudienceCountry),
@@ -235,6 +238,7 @@ export default function PublishGuideScreen() {
             cadencePlanId: selectedPlan,
             insightsHours,
             insightsAudienceCountry,
+            scheduleReminders: remindersEnabled,
             force: opts?.force,
           },
           { setSchedule, setFeedCadenceMeta },
@@ -269,6 +273,7 @@ export default function PublishGuideScreen() {
       selectedPlan,
       insightsHours,
       insightsAudienceCountry,
+      remindersEnabled,
       planMeta.label,
       setSchedule,
       setFeedCadenceMeta,
@@ -354,6 +359,14 @@ export default function PublishGuideScreen() {
 
   const postedCount = publications.filter((p) => plan.postedPhotoIds.includes(p.heroId)).length;
   const nextPub = publications.find((p) => !plan.postedPhotoIds.includes(p.heroId));
+  const nextPubSchedule = nextPub ? plan.schedules[nextPub.heroId] : null;
+  const previewPublicationAt =
+    nextPubSchedule?.scheduledAt && new Date(nextPubSchedule.scheduledAt).getTime() > Date.now()
+      ? new Date(nextPubSchedule.scheduledAt)
+      : new Date(Date.now() + 3 * 3600_000);
+  const previewReminderAt = getReminderDate(previewPublicationAt, REMINDER_HOURS_BEFORE_PUBLICATION);
+  const previewIndex = (nextPub?.slotIndex ?? 0) + 1;
+  const previewKind = nextPub?.isCarousel ? 'carrousel' : 'photo';
 
   const onTogglePosted = async (heroId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -381,6 +394,80 @@ export default function PublishGuideScreen() {
     await openPublicationInInstagram(feed.photos, row.slot, row.slotIndex);
   };
 
+  const syncFeedReminders = useCallback(
+    async (enabled: boolean) => {
+      if (!feed) return;
+      const currentPlan = usePublishStore.getState().plans[feed.id] ?? emptyPlan();
+      for (const row of publications) {
+        if (currentPlan.postedPhotoIds.includes(row.heroId)) continue;
+        const schedule = currentPlan.schedules[row.heroId];
+        if (!schedule?.scheduledAt) continue;
+
+        await cancelPublicationReminders(schedule);
+
+        if (!enabled) {
+          setSchedule(feed.id, row.heroId, {
+            ...schedule,
+            reminderNotificationId: null,
+            publicationNotificationId: null,
+            notificationId: null,
+          });
+          continue;
+        }
+
+        const publicationAt = new Date(schedule.scheduledAt);
+        let ids: Pick<PhotoSchedule, 'reminderNotificationId' | 'publicationNotificationId'> = {
+          reminderNotificationId: null,
+          publicationNotificationId: null,
+        };
+        try {
+          ids = await schedulePublicationReminders(row.slotIndex, publicationAt, row.isCarousel);
+        } catch {
+          /* garde le créneau même si la notif ne peut pas être planifiée */
+        }
+
+        setSchedule(feed.id, row.heroId, {
+          ...schedule,
+          ...ids,
+        });
+      }
+    },
+    [feed, publications, setSchedule],
+  );
+
+  const onToggleReminders = async (enabled: boolean) => {
+    if (!feed) return;
+    void Haptics.selectionAsync();
+
+    if (enabled) {
+      const before = await getNotificationPermissionState();
+      if (!before.granted && before.canAskAgain) {
+        await ensureNotificationPermission();
+      } else if (!before.granted) {
+        await new Promise<void>((resolve) => {
+          Alert.alert(
+            'Activer les notifications',
+            'Les notifications sont bloquées au niveau système. Ouvrir Réglages ?',
+            [
+              { text: 'Annuler', style: 'cancel', onPress: () => resolve() },
+              {
+                text: 'Ouvrir Réglages',
+                onPress: () => {
+                  void openNotificationSettings();
+                  resolve();
+                },
+              },
+            ],
+          );
+        });
+      }
+      await refreshNotificationPermission();
+    }
+
+    setFeedRemindersEnabled(feed.id, enabled);
+    await syncFeedReminders(enabled);
+  };
+
   const openScheduler = (row: PublicationRow) => {
     const existing = plan.schedules[row.heroId]?.scheduledAt;
     setPickerHeroId(row.heroId);
@@ -403,13 +490,15 @@ export default function PublishGuideScreen() {
       publicationNotificationId: null,
     };
     let notifWarning = '';
-    try {
-      ids = await schedulePublicationReminders(pickerIndex, publicationAt, pickerIsCarousel);
-    } catch (e) {
-      notifWarning =
-        e instanceof Error
-          ? `\n\nNotifications : ${e.message}`
-          : '\n\nNotifications non planifiées — autorise-les dans Réglages.';
+    if (remindersEnabled) {
+      try {
+        ids = await schedulePublicationReminders(pickerIndex, publicationAt, pickerIsCarousel);
+      } catch (e) {
+        notifWarning =
+          e instanceof Error
+            ? `\n\nNotifications : ${e.message}`
+            : '\n\nNotifications non planifiées — autorise-les dans Réglages.';
+      }
     }
 
     setSchedule(feed.id, pickerHeroId, {
@@ -419,9 +508,12 @@ export default function PublishGuideScreen() {
     });
 
     const reminderAt = getReminderDate(publicationAt, REMINDER_HOURS_BEFORE_PUBLICATION);
+    const pushSummary = remindersEnabled
+      ? `${ids.reminderNotificationId ? `Push 1 h avant : ${formatScheduleFr(reminderAt)}` : 'Push 1 h avant : non planifié'}\nPush à l’heure : ${ids.publicationNotificationId ? formatScheduleFr(publicationAt) : 'non planifié'}`
+      : 'Rappels push : désactivés via le toggle.';
     Alert.alert(
       'Créneau personnalisé',
-      `Publication : ${formatScheduleFr(publicationAt)}\n${ids.reminderNotificationId ? `Push 1 h avant : ${formatScheduleFr(reminderAt)}` : 'Push 1 h avant : non planifié'}\nPush à l’heure : ${formatScheduleFr(publicationAt)}\n\nCe créneau ne sera plus modifié par le recalcul auto.${notifWarning}`,
+      `Publication : ${formatScheduleFr(publicationAt)}\n${pushSummary}\n\nCe créneau ne sera plus modifié par le recalcul auto.${notifWarning}`,
     );
     setShowPicker(false);
     setPickerHeroId(null);
@@ -463,6 +555,49 @@ export default function PublishGuideScreen() {
           FeedAI planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque
           créneau à tout moment.
         </Text>
+
+        <View style={styles.reminderCard}>
+          <View style={styles.reminderRow}>
+            <View style={styles.reminderTextBlock}>
+              <Text style={styles.reminderTitle}>Rappels de publication</Text>
+              <Text style={styles.reminderHint}>
+                Active ou coupe les notifications locales (1 h avant + à l’heure exacte) pour ce feed.
+              </Text>
+            </View>
+            <Switch
+              value={remindersEnabled}
+              onValueChange={(value) => void runAction(() => onToggleReminders(value))}
+              disabled={busy}
+              trackColor={{ false: theme.border, true: theme.accent.muted }}
+              thumbColor={remindersEnabled ? theme.accent.primary : theme.text.muted}
+            />
+          </View>
+
+          <View style={[styles.previewCard, !remindersEnabled && styles.previewCardMuted]}>
+            <Text style={styles.previewLabel}>
+              Aperçu notification {remindersEnabled ? '' : '(désactivée)'}
+            </Text>
+            <View style={styles.previewBubble}>
+              <Text style={styles.previewNotifTitle}>
+                FeedAI - Publication {previewIndex} ({previewKind}) dans 1 h
+              </Text>
+              <Text style={styles.previewNotifBody}>
+                Prévu à {formatScheduleFr(previewPublicationAt)}. Prépare ta légende et tes visuels.
+              </Text>
+              <Text style={styles.previewNotifMeta}>{formatScheduleFr(previewReminderAt)}</Text>
+            </View>
+            <View style={styles.previewBubble}>
+              <Text style={styles.previewNotifTitle}>
+                FeedAI - C&apos;est l&apos;heure - publication {previewIndex}
+              </Text>
+              <Text style={styles.previewNotifBody}>
+                {nextPub?.isCarousel ? 'Carrousel' : 'Photo'} - publie maintenant sur Instagram (
+                {formatScheduleFr(previewPublicationAt)}).
+              </Text>
+              <Text style={styles.previewNotifMeta}>{formatScheduleFr(previewPublicationAt)}</Text>
+            </View>
+          </View>
+        </View>
 
         {notificationPerm && !notificationPerm.granted ? (
           <Pressable
@@ -595,6 +730,7 @@ export default function PublishGuideScreen() {
                 <Pressable
                   onPress={() => onTogglePosted(row.heroId)}
                   style={[styles.check, posted && styles.checkDone]}
+                  hitSlop={6}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: posted }}>
                   <Text style={[styles.checkMark, posted && styles.checkMarkDone]}>
@@ -638,18 +774,22 @@ export default function PublishGuideScreen() {
                       ) : null}
                     </>
                   ) : (
-                    <Text style={styles.scheduleMuted}>Planification en cours…</Text>
+                    <Text style={styles.scheduleMuted}>
+                      {posted ? 'Publiée' : 'Planifiée'}
+                    </Text>
                   )}
                 </View>
 
                 <View style={styles.rowActions}>
                   <Pressable
+                    style={styles.rowActionButton}
                     disabled={busy}
                     onPress={() => void runAction(() => onSharePublication(row))}>
                     <Text style={styles.link}>Instagram</Text>
                   </Pressable>
                   {!posted ? (
                   <Pressable
+                    style={styles.rowActionButton}
                     disabled={busy}
                     onPress={() => openScheduler(row)}
                     accessibilityRole="button"
@@ -659,6 +799,7 @@ export default function PublishGuideScreen() {
                   ) : null}
                   {isManual && !posted ? (
                     <Pressable
+                      style={styles.rowActionButton}
                       disabled={busy}
                       onPress={() => void runAction(() => resetRowToAuto(row.heroId))}>
                       <Text style={styles.linkMuted}>↺ Auto</Text>
@@ -744,6 +885,76 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.text.muted,
     marginTop: 2,
+  },
+  reminderCard: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: theme.bg.card,
+    borderWidth: 1,
+    borderColor: theme.border,
+    gap: 10,
+  },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  reminderTextBlock: {
+    flex: 1,
+    gap: 3,
+  },
+  reminderTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: theme.text.primary,
+  },
+  reminderHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: theme.text.muted,
+  },
+  previewCard: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+    backgroundColor: theme.bg.elevated,
+    padding: 10,
+    gap: 8,
+  },
+  previewCardMuted: {
+    opacity: 0.6,
+  },
+  previewLabel: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.secondary,
+  },
+  previewBubble: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.card,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 3,
+  },
+  previewNotifTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 12,
+    color: theme.text.primary,
+  },
+  previewNotifBody: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    lineHeight: 16,
+    color: theme.text.secondary,
+  },
+  previewNotifMeta: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 10,
+    color: theme.text.muted,
   },
   warnCard: {
     padding: 14,
@@ -871,9 +1082,9 @@ const styles = StyleSheet.create({
     borderColor: theme.success,
   },
   check: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 2,
     borderColor: theme.accent.primary,
     backgroundColor: theme.bg.elevated,
@@ -936,6 +1147,10 @@ const styles = StyleSheet.create({
     color: theme.text.muted,
   },
   rowActions: { alignItems: 'flex-end', gap: 6, minWidth: 64 },
+  rowActionButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   link: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 13,

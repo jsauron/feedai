@@ -20,6 +20,7 @@ type Props = {
   previewSourceUri: string | null;
   intensity: number;
   onIntensityChange: (value: number) => void;
+  compact?: boolean;
 };
 
 function previewCacheId(styleId: string, intensity: number): string {
@@ -31,6 +32,7 @@ export function GradeIntensityPanel({
   previewSourceUri,
   intensity,
   onIntensityChange,
+  compact = false,
 }: Props) {
   const [showOriginal, setShowOriginal] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -100,7 +102,7 @@ export function GradeIntensityPanel({
   const percent = Math.round(intensity * 100);
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, compact && styles.wrapCompact]}>
       <View style={styles.labelRow}>
         <Text style={styles.label}>Intensité de la retouche</Text>
         <Text style={styles.value}>{percent}%</Text>
@@ -116,15 +118,17 @@ export function GradeIntensityPanel({
         maximumTrackTintColor={theme.border}
         thumbTintColor={theme.accent.secondary}
       />
-      <View style={styles.hintRow}>
-        <Text style={styles.hint}>Léger</Text>
-        <Text style={styles.hint}>Fort</Text>
-      </View>
+      {!compact ? (
+        <View style={styles.hintRow}>
+          <Text style={styles.hint}>Léger</Text>
+          <Text style={styles.hint}>Fort</Text>
+        </View>
+      ) : null}
 
       {previewSourceUri ? (
-        <View style={styles.previewBlock}>
+        <View style={[styles.previewBlock, compact && styles.previewBlockCompact]}>
           <Pressable
-            style={styles.previewFrame}
+            style={[styles.previewFrame, compact && styles.previewFrameCompact]}
             onPressIn={() => {
               if (canCompare) setShowOriginal(true);
             }}
@@ -144,7 +148,9 @@ export function GradeIntensityPanel({
                 <Text style={styles.holdHintText}>
                   {showOriginal
                     ? 'Original galerie'
-                    : 'Retouche FeedAI · maintenir = aperçu rapide'}
+                    : compact
+                      ? 'Maintenir pour original'
+                      : 'Retouche FeedAI · maintenir = aperçu rapide'}
                 </Text>
               </View>
             ) : null}
@@ -160,16 +166,20 @@ export function GradeIntensityPanel({
               </View>
             ) : null}
           </Pressable>
-          <Text style={styles.previewCaption}>
-            {previewUri
-              ? 'Maintenir la photo pour voir l’original'
-              : loading
-                ? 'Connexion au backend pour prévisualiser la retouche…'
-                : 'L’aperçu nécessite le backend (uvicorn).'}
-          </Text>
+          {!compact ? (
+            <Text style={styles.previewCaption}>
+              {previewUri
+                ? 'Maintenir la photo pour voir l’original'
+                : loading
+                  ? 'Connexion au backend pour prévisualiser la retouche…'
+                  : 'L’aperçu nécessite le backend (uvicorn).'}
+            </Text>
+          ) : null}
         </View>
       ) : (
-        <Text style={styles.noPreview}>Importe des photos pour voir l’aperçu avant / après.</Text>
+        <Text style={[styles.noPreview, compact && styles.noPreviewCompact]}>
+          Importe des photos pour voir l’aperçu avant / après.
+        </Text>
       )}
     </View>
   );
@@ -184,6 +194,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.bg.card,
     borderWidth: 1,
     borderColor: theme.border,
+  },
+  wrapCompact: {
+    paddingVertical: 8,
+    gap: 6,
   },
   labelRow: {
     flexDirection: 'row',
@@ -218,11 +232,18 @@ const styles = StyleSheet.create({
     marginTop: 8,
     gap: 8,
   },
+  previewBlockCompact: {
+    marginTop: 2,
+    gap: 4,
+  },
   previewFrame: {
     height: 200,
     borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: theme.bg.elevated,
+  },
+  previewFrameCompact: {
+    height: 118,
   },
   holdHint: {
     position: 'absolute',
@@ -284,5 +305,9 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: theme.text.muted,
     marginTop: 4,
+  },
+  noPreviewCompact: {
+    marginTop: 0,
+    fontSize: 11,
   },
 });

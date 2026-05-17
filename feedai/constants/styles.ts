@@ -52,7 +52,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     name: 'Soft Luxury',
     description: 'Luxe doux — doré, crème, grain fin (ex-Clean Girl)',
     artisticDirection:
-      'Luxe doux : tons crème et doré, lumière enveloppante, peau lumineuse, grain fin type campagne parfum.',
+      'Luxe doux : tons crème et doré, lumière enveloppante, hautes lumières soyeuses, grain fin type campagne parfum.',
     emoji: '🤍',
     colorGrading: {
       brightness: 0.06,
@@ -69,7 +69,7 @@ export const VISUAL_STYLES: VisualStyle[] = [
     name: 'Summer Europe',
     description: 'Méditerranéen, chaud, ensoleillé',
     artisticDirection:
-      "Méditerranée ensoleillée : bleus chauds, peau dorée, saturation généreuse, mood vacances Côte d'Azur.",
+      "Méditerranée ensoleillée : bleus chauds, lumière dorée, saturation généreuse, mood vacances Côte d'Azur.",
     emoji: '🌊',
     colorGrading: {
       brightness: 0.08,

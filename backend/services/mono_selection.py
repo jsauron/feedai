@@ -128,14 +128,14 @@ def _mono_affinity(
     lum = float(traits["mean_lum"])
     cat = (category or str(traits.get("category", "lifestyle"))).lower()
 
-    score = 0.28
+    score = 0.22
 
     if cat in ("portrait", "selfie"):
-        score += 0.2
+        score += 0.16
     elif cat == "detail":
-        score += 0.14
+        score += 0.1
     elif cat == "landscape":
-        score += 0.04 if sat < 0.2 else -0.18
+        score += 0.02 if sat < 0.18 else -0.22
     elif cat == "animal":
         score -= 0.5
     elif cat == "sport":
@@ -144,23 +144,23 @@ def _mono_affinity(
         score += 0.02
 
     if contrast >= 0.11:
-        score += min(0.18, contrast * 1.2)
+        score += min(0.16, contrast * 1.05)
     if sat < 0.18:
-        score += 0.16
+        score += 0.12
     elif sat < 0.26:
-        score += 0.08
+        score += 0.04
     elif sat > 0.34:
-        score -= 0.38
+        score -= 0.46
     elif sat > 0.28:
-        score -= 0.2
+        score -= 0.28
 
     if lum < 0.12 or lum > 0.92:
         score -= 0.08
 
     if style_id == "editorial_bw":
-        score += 0.05
+        score += 0.04
     elif style_id == "minimal_parisian":
-        score -= 0.06
+        score -= 0.08
 
     return max(0.0, min(1.0, score))
 
@@ -176,35 +176,35 @@ def _style_mono_decision(
     cat = category.lower()
 
     if style_id == "minimal_parisian":
-        # Paris : N&B surtout portraits / selfies ; lifestyle & paysages restent couleur
+        # Paris : N&B en ponctuation rare ; lifestyle & paysages restent couleur.
         if cat in ("landscape", "animal", "sport"):
             return False
         if cat == "lifestyle":
-            return affinity >= 0.72
+            return affinity >= 0.78
         if cat in ("portrait", "selfie"):
-            return affinity >= 0.58
+            return affinity >= 0.62
         if cat == "detail":
-            return affinity >= 0.56
+            return affinity >= 0.64
         return False
 
     if style_id == "editorial_bw":
         if cat in ("animal", "sport"):
             return False
         if cat == "landscape":
-            return affinity >= 0.58
+            return affinity >= 0.68
         if cat in ("portrait", "selfie", "detail"):
-            return affinity >= 0.48
-        return affinity >= 0.55
+            return affinity >= 0.58
+        return affinity >= 0.66
 
     if style_id == "moody":
         if cat in ("animal", "sport"):
             return False
-        return affinity >= 0.5
+        return affinity >= 0.62
 
     if style_id == "natural_editorial":
         if cat in ("landscape", "animal", "sport"):
             return False
-        return affinity >= 0.64
+        return affinity >= 0.74
 
     if prefer_mix_from_user:
         return affinity >= 0.52

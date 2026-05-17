@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { MotiView } from 'moti';
 import { useCallback } from 'react';
 import {
   ActivityIndicator,
@@ -153,15 +152,10 @@ export function PhotoPicker() {
             numColumns={COLS}
             columnWrapperStyle={styles.row}
             contentContainerStyle={styles.grid}
-            renderItem={({ item, index }) => (
-              <MotiView
-                from={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: 'timing', duration: 280, delay: Math.min(index * 40, 400) }}>
-                <Pressable onLongPress={() => removePhoto(item.id)} style={styles.cell}>
-                  <Image source={{ uri: item.uri }} style={styles.thumb} contentFit="cover" />
-                </Pressable>
-              </MotiView>
+            renderItem={({ item }) => (
+              <Pressable onLongPress={() => removePhoto(item.id)} style={styles.cell}>
+                <Image source={{ uri: item.uri }} style={styles.thumb} contentFit="cover" />
+              </Pressable>
             )}
           />
 

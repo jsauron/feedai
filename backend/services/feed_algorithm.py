@@ -110,8 +110,10 @@ async def generate_variants(
         artistic_direction=artistic_direction,
     )
 
-    chronological = _order_slots_chronological(base_slots, by_id)
-    rhythm_mix = _order_slots_visual_rhythm(base_slots, by_id)
+    # Toutes les variantes partent d'une base déjà "style-aware" pour garder
+    # une cohérence esthétique du preset, puis changent surtout la logique d'ordre.
+    chronological = _order_slots_chronological(curated, by_id)
+    rhythm_mix = _order_slots_visual_rhythm(curated, by_id)
 
     orderings = [
         curated,

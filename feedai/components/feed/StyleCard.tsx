@@ -6,22 +6,48 @@ import { radii, shadowAccent, theme } from '@/constants/theme';
 type Props = {
   style: VisualStyle;
   selected: boolean;
+  recommended?: boolean;
   onPress: () => void;
 };
 
-export function StyleCard({ style, selected, onPress }: Props) {
+const STYLE_SIGNALS: Record<string, string[]> = {
+  natural_editorial: ['Fidèle', 'Léger', 'Magazine'],
+  soft_luxury: ['Crème', 'Doux', 'Grain fin'],
+  summer_europe: ['Chaud', 'Solaire', 'Vif'],
+  sport_minimal: ['Net', 'Contrasté', 'Énergie'],
+  cinematic: ['Teal', 'Ombres', 'Cinéma'],
+  retro_instant: ['Chaud', 'Fade', 'Grain'],
+  minimal_parisian: ['Beige', 'Mix N&B rare', 'Minimal'],
+  editorial_bw: ['Édito', 'Mix N&B rare', 'Contraste'],
+  moody: ['Sombre', 'Froid', 'Dramatique'],
+};
+
+export function StyleCard({ style, selected, recommended = false, onPress }: Props) {
+  const signals = STYLE_SIGNALS[style.id] ?? [];
+  const signalLine = signals.join(' · ');
+
   return (
     <Pressable
       onPress={onPress}
       style={[styles.card, selected && styles.cardSelected, selected && shadowAccent]}>
-      <Text style={styles.emoji}>{style.emoji}</Text>
+      <View style={styles.emojiWrap}>
+        <Text style={styles.emoji}>{style.emoji}</Text>
+      </View>
       <View style={styles.textWrap}>
         <Text style={styles.name}>{style.name}</Text>
-        <Text style={styles.description} numberOfLines={2}>
+        <Text style={styles.description} numberOfLines={3}>
           {style.description}
         </Text>
+        {signalLine ? <Text style={styles.signalsText}>{signalLine}</Text> : null}
       </View>
-      {selected && <Text style={styles.check}>✓</Text>}
+      <View style={styles.rightMeta}>
+        {recommended ? (
+          <View style={styles.recommendedBadge}>
+            <Text style={styles.recommendedText}>Recommandé</Text>
+          </View>
+        ) : null}
+        {selected && <Text style={styles.check}>✓</Text>}
+      </View>
     </Pressable>
   );
 }
@@ -29,9 +55,9 @@ export function StyleCard({ style, selected, onPress }: Props) {
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 16,
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: 18,
     borderRadius: radii.card,
     backgroundColor: theme.bg.card,
     borderWidth: 1,
@@ -41,12 +67,22 @@ const styles = StyleSheet.create({
     borderColor: theme.accent.primary,
     backgroundColor: theme.bg.elevated,
   },
+  emojiWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.bg.elevated,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
   emoji: {
-    fontSize: 28,
+    fontSize: 24,
   },
   textWrap: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
   name: {
     fontFamily: 'DMSans_600SemiBold',
@@ -55,9 +91,32 @@ const styles = StyleSheet.create({
   },
   description: {
     fontFamily: 'DMSans_400Regular',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
     color: theme.text.secondary,
+  },
+  signalsText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 12,
+    color: theme.text.muted,
+  },
+  rightMeta: {
+    alignItems: 'flex-end',
+    gap: 6,
+    maxWidth: 110,
+  },
+  recommendedBadge: {
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+    backgroundColor: theme.bg.elevated,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  recommendedText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: theme.accent.secondary,
   },
   check: {
     fontFamily: 'DMSans_600SemiBold',

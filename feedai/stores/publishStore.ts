@@ -29,6 +29,7 @@ export const emptyPhotoSchedule = (): PhotoSchedule => ({
 export type FeedPublishPlan = {
   postedPhotoIds: string[];
   schedules: Record<string, PhotoSchedule>;
+  remindersEnabled?: boolean;
   cadencePlanId?: CadencePlanId | null;
   scheduleStartIso?: string | null;
   autoScheduleFingerprint?: string | null;
@@ -54,6 +55,7 @@ type PublishState = {
       autoScheduledAt?: string | null;
     },
   ) => void;
+  setFeedRemindersEnabled: (feedId: string, enabled: boolean) => void;
   clearManualOverride: (feedId: string, photoId: string) => void;
   setInsightsHour: (dow: DayOfWeek, slot: InsightsTimeSlot | null) => void;
   setInsightsAudienceCountry: (code: InsightsAudienceCountryCode) => void;
@@ -65,6 +67,7 @@ type PublishState = {
 export const emptyPlan = (): FeedPublishPlan => ({
   postedPhotoIds: [],
   schedules: {},
+  remindersEnabled: true,
   cadencePlanId: null,
   scheduleStartIso: null,
   autoScheduleFingerprint: null,
@@ -137,6 +140,19 @@ export const usePublishStore = create<PublishState>()(
                     : plan.autoScheduleFingerprint,
                 autoScheduledAt:
                   meta.autoScheduledAt !== undefined ? meta.autoScheduledAt : plan.autoScheduledAt,
+              },
+            },
+          };
+        }),
+      setFeedRemindersEnabled: (feedId, enabled) =>
+        set((state) => {
+          const plan = state.plans[feedId] ?? emptyPlan();
+          return {
+            plans: {
+              ...state.plans,
+              [feedId]: {
+                ...plan,
+                remindersEnabled: enabled,
               },
             },
           };

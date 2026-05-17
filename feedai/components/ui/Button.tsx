@@ -9,20 +9,32 @@ type Props = PressableProps & {
   textStyle?: TextStyle;
 };
 
-export function Button({ title, variant = 'primary', onPress, style, textStyle, ...rest }: Props) {
+export function Button({
+  title,
+  variant = 'primary',
+  disabled,
+  onPress,
+  style,
+  textStyle,
+  ...rest
+}: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.base,
         variant === 'primary' && styles.primary,
         variant === 'ghost' && styles.ghost,
-        variant === 'primary' && shadowAccent,
-        pressed && styles.pressed,
+        variant === 'primary' && !disabled && shadowAccent,
+        pressed && !disabled && styles.pressed,
+        disabled && styles.disabled,
         style as ViewStyle,
       ]}
       onPress={(e) => {
+        if (disabled) return;
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress?.(e);
       }}
@@ -34,6 +46,7 @@ export function Button({ title, variant = 'primary', onPress, style, textStyle, 
 
 const styles = StyleSheet.create({
   base: {
+    minHeight: 52,
     paddingVertical: 16,
     paddingHorizontal: 28,
     borderRadius: radii.pill,
@@ -51,11 +64,14 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.88,
   },
+  disabled: {
+    opacity: 0.45,
+  },
   label: {
     color: theme.bg.primary,
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 16,
-    letterSpacing: 0.3,
+    textAlign: 'center',
   },
   labelGhost: {
     color: theme.text.primary,

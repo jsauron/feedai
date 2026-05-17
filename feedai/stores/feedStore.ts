@@ -82,6 +82,7 @@ type FeedState = {
   setActiveVariant: (feedId: string, index: number) => void;
   swapPhotos: (feedId: string, photoIdA: string, photoIdB: string) => void;
   mergeSlotsIntoCarousel: (feedId: string, sourceSlotIndex: number, targetSlotIndex: number) => string | null;
+  splitCarouselSlot: (feedId: string, slotIndex: number) => string | null;
   reorderSlots: (feedId: string, fromSlotIndex: number, toSlotIndex: number) => void;
   reorderPhotos: (feedId: string, photoIds: string[]) => void;
   updateFeed: (feedId: string, updates: Partial<GeneratedFeed>) => void;
@@ -158,6 +159,55 @@ export const useFeedStore = create<FeedState>()(
                 ...variant,
                 slots: result.slots,
                 photoIds: slotsToPhotoIds(result.slots),
+              };
+            });
+
+            return { ...f, variants };
+          }),
+        }));
+        return errorMessage;
+      },
+      splitCarouselSlot: (feedId, slotIndex) => {
+        let errorMessage: string | null = null;
+        set((state) => ({
+          feeds: state.feeds.map((f) => {
+            if (f.id !== feedId) return f;
+            const active = f.variants[f.activeVariantIndex];
+            const activeSlot = active?.slots[slotIndex];
+            if (!activeSlot) {
+              errorMessage = 'Carrousel introuvable.';
+              return f;
+            }
+            if ((activeSlot.kind !== 'carousel' && activeSlot.photoIds.length <= 1) || activeSlot.photoIds.length < 2) {
+              errorMessage = 'Ce slot n’est pas un carrousel.';
+              return f;
+            }
+            const heroId = activeSlot.photoIds[0];
+            const variantIndexes = f.variants.map((variant) =>
+              variant.slots.findIndex((s) => s.photoIds[0] === heroId && s.photoIds.length > 1),
+            );
+            if (variantIndexes.some((idx) => idx < 0)) {
+              errorMessage = 'Scission impossible sur toutes les variantes.';
+              return f;
+            }
+
+            const variants = f.variants.map((variant, variantIdx) => {
+              const variantSlotIndex = variantIndexes[variantIdx];
+              const slot = variant.slots[variantSlotIndex];
+              const splitSingles = slot.photoIds.map((photoId) => ({
+                photoIds: [photoId],
+                kind: 'single' as const,
+                reason: 'Publication séparée du carrousel',
+              }));
+              const slots = [
+                ...variant.slots.slice(0, variantSlotIndex),
+                ...splitSingles,
+                ...variant.slots.slice(variantSlotIndex + 1),
+              ];
+              return {
+                ...variant,
+                slots,
+                photoIds: slotsToPhotoIds(slots),
               };
             });
 

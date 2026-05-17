@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { FeedGrid } from '@/components/feed/FeedGrid';
@@ -44,6 +44,7 @@ export default function FeedDetailScreen() {
   const setActiveVariant = useFeedStore((s) => s.setActiveVariant);
   const swapPhotos = useFeedStore((s) => s.swapPhotos);
   const mergeSlotsIntoCarousel = useFeedStore((s) => s.mergeSlotsIntoCarousel);
+  const splitCarouselSlot = useFeedStore((s) => s.splitCarouselSlot);
   const reorderSlots = useFeedStore((s) => s.reorderSlots);
   const updatePhoto = useFeedStore((s) => s.updatePhoto);
   const removeFeed = useFeedStore((s) => s.removeFeed);
@@ -63,7 +64,10 @@ export default function FeedDetailScreen() {
   const [batchCaptionsLoading, setBatchCaptionsLoading] = useState(false);
   const [batchCaptionProgress, setBatchCaptionProgress] = useState<string | null>(null);
   const [renameVisible, setRenameVisible] = useState(false);
+  const [splitCarouselTargetIndex, setSplitCarouselTargetIndex] = useState<number | null>(null);
   const addedToastShown = useRef(false);
+  const { width: screenWidth } = useWindowDimensions();
+  const isSmallScreen = screenWidth <= 380;
 
   const feedListIndex = feed ? feeds.findIndex((f) => f.id === feed.id) : -1;
   const feedDisplayName = feed
@@ -166,6 +170,7 @@ export default function FeedDetailScreen() {
   }
 
   const style = getStyleById(feed.styleId);
+  const gradePercent = Math.round((feed.gradeIntensity ?? 0.85) * 100);
 
   const openViewer = (slotIndex: number, heroPhotoId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -222,6 +227,23 @@ export default function FeedDetailScreen() {
 
   const handleReorderSlots = (fromSlotIndex: number, toSlotIndex: number) => {
     reorderSlots(feed.id, fromSlotIndex, toSlotIndex);
+  };
+
+  const handleSplitCarouselRequest = (slotIndex: number) => {
+    const slot = slots[slotIndex];
+    if (!slot || slot.photoIds.length < 2) return;
+    setSplitCarouselTargetIndex(slotIndex);
+  };
+
+  const confirmSplitCarousel = () => {
+    if (splitCarouselTargetIndex == null) return;
+    const err = splitCarouselSlot(feed.id, splitCarouselTargetIndex);
+    setSplitCarouselTargetIndex(null);
+    if (err) {
+      Alert.alert('Carrousel', err);
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   const handleAuthorizeExcluded = (photoId: string) => {
@@ -369,21 +391,39 @@ export default function FeedDetailScreen() {
         keyboardShouldPersistTaps="handled"
         nestedScrollEnabled>
         <View style={styles.titleRow}>
-          <Text style={styles.kicker}>
-            {style?.emoji} {feedDisplayName}
-          </Text>
+          <Text style={styles.kicker}>{feedDisplayName}</Text>
           <Pressable onPress={() => setRenameVisible(true)} hitSlop={8}>
             <Text style={styles.renameLink}>Renommer</Text>
           </Pressable>
         </View>
-        <Text style={styles.styleMeta}>{style?.name ?? feed.styleId}</Text>
+
+        <View style={styles.stylePanel}>
+          <View style={styles.styleHeader}>
+            <View style={styles.styleCopy}>
+              <Text style={styles.styleEyebrow}>Style appliqué</Text>
+              <Text style={styles.styleName}>
+                {style?.emoji ? `${style.emoji} ` : ''}
+                {style?.name ?? feed.styleId}
+              </Text>
+            </View>
+            <View style={styles.intensityBadge}>
+              <Text style={styles.intensityText}>{gradePercent}%</Text>
+            </View>
+          </View>
+          {style?.description ? (
+            <Text style={styles.styleDescription}>{style.description}</Text>
+          ) : null}
+          <Button
+            title="Ré-appliquer ou ajuster"
+            variant="ghost"
+            onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}
+          />
+        </View>
+
         <Text style={styles.hint}>
           Grille 4:5 Instagram · carrousels rafale / GPS · disposition éditoriale ·{' '}
           {carouselCount > 0 ? `${carouselCount} carrousel(s)` : 'posts uniques'}
         </Text>
-        {style?.description ? (
-          <Text style={styles.direction}>{style.description}</Text>
-        ) : null}
 
         <View style={styles.variantRow}>
           {feed.variants.map((v, i) => (
@@ -401,7 +441,7 @@ export default function FeedDetailScreen() {
             ? 'Échange : choisis la 1ʳᵉ photo à déplacer.'
             : swapSourceId
               ? 'Échange : choisis la 2ᵉ photo (emplacement cible).'
-              : 'Maintenir puis glisser pour déplacer · centre = carrousel · bords = réordonner · photos exclues en bas : glisser vers la grille.'}
+              : 'Maintiens puis glisse pour déplacer. Un espace surligné indique l\'insertion, et un + indique l\'ajout en carrousel.'}
         </Text>
 
         <FeedGrid
@@ -412,6 +452,7 @@ export default function FeedDetailScreen() {
           selectedPhotoId={swapSourceId && swapSourceId !== '__pick__' ? swapSourceId : null}
           onReorderSlots={handleReorderSlots}
           onCarouselMerge={handleCarouselMerge}
+          onSplitCarouselRequest={handleSplitCarouselRequest}
           onDragActiveChange={setGridDragActive}
           onGridInteractionChange={setGridInteracting}
           onAuthorizeExcluded={handleAuthorizeExcluded}
@@ -437,13 +478,18 @@ export default function FeedDetailScreen() {
 
         <View style={styles.captionBatchBlock}>
           <Text style={styles.captionBatchTitle}>Légendes Instagram</Text>
-          <Text style={styles.captionBatchSubtitle}>Voix</Text>
+          <Text style={styles.captionBatchSubtitle}>Ton</Text>
           <View style={styles.captionToneRow}>
             {CAPTION_CATEGORIES.map((c) => (
               <Button
                 key={c.id}
                 title={c.label}
                 variant={captionCategory === c.id ? 'primary' : 'ghost'}
+                style={[
+                  styles.captionOptionButton,
+                  isSmallScreen ? styles.captionOptionButtonSmall : styles.captionOptionButtonLarge,
+                ]}
+                textStyle={styles.captionOptionButtonText}
                 onPress={() => setCaptionCategory(c.id)}
               />
             ))}
@@ -455,6 +501,11 @@ export default function FeedDetailScreen() {
                 key={t.id}
                 title={t.label}
                 variant={captionTone === t.id ? 'primary' : 'ghost'}
+                style={[
+                  styles.captionOptionButton,
+                  isSmallScreen ? styles.captionOptionButtonSmall : styles.captionOptionButtonLarge,
+                ]}
+                textStyle={styles.captionOptionButtonText}
                 onPress={() => setCaptionTone(t.id)}
               />
             ))}
@@ -466,6 +517,11 @@ export default function FeedDetailScreen() {
                 key={m}
                 title={m === 'none' ? 'Aucun' : m === 'discreet' ? 'Discrets' : 'Découverte'}
                 variant={hashtagMode === m ? 'primary' : 'ghost'}
+                style={[
+                  styles.captionOptionButton,
+                  isSmallScreen ? styles.captionOptionButtonSmall : styles.captionOptionButtonLarge,
+                ]}
+                textStyle={styles.captionOptionButtonText}
                 onPress={() => setHashtagMode(m)}
               />
             ))}
@@ -497,20 +553,14 @@ export default function FeedDetailScreen() {
             onPress={() => router.push(`/(tabs)/feed/add-photos?id=${feed.id}`)}
             disabled={!canAddPhotos}
           />
-          <Button title="Échanger deux photos (liste)" variant="ghost" onPress={openSwap} />
           <Button
-            title="Guide publication Instagram"
+            title="Planifier mes publications Instagram"
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
             title="Exporter"
             variant="ghost"
             onPress={() => router.push(`/(tabs)/feed/export?id=${feed.id}`)}
-          />
-          <Button
-            title="Ré-appliquer un style"
-            variant="ghost"
-            onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}
           />
           <Button title="Supprimer ce feed" variant="ghost" onPress={confirmDelete} />
         </View>
@@ -523,6 +573,20 @@ export default function FeedDetailScreen() {
         onClose={() => setSwapSourceId(null)}
         onSwap={handleSwap}
       />
+
+      <Modal
+        visible={splitCarouselTargetIndex != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSplitCarouselTargetIndex(null)}>
+        <Pressable style={styles.splitOverlay} onPress={() => setSplitCarouselTargetIndex(null)}>
+          <Pressable style={styles.splitCard} onPress={() => {}}>
+            <Text style={styles.splitTitle}>Scinder ce carrousel ?</Text>
+            <Text style={styles.splitBody}>Le carrousel sera séparé en publications A | B | C.</Text>
+            <Button title="Scinder le carrousel" onPress={confirmSplitCarousel} />
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {viewer && viewerSlot ? (
         <PhotoViewerModal
@@ -609,11 +673,56 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.accent.secondary,
   },
-  styleMeta: {
+  stylePanel: {
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: theme.bg.card,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  styleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  styleCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  styleEyebrow: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: theme.text.muted,
+    textTransform: 'uppercase',
+  },
+  styleName: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 16,
+    color: theme.text.primary,
+  },
+  intensityBadge: {
+    minWidth: 54,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 100,
+    backgroundColor: theme.bg.elevated,
+    borderWidth: 1,
+    borderColor: theme.accent.muted,
+    paddingHorizontal: 12,
+  },
+  intensityText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: theme.accent.secondary,
+  },
+  styleDescription: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 13,
-    color: theme.text.muted,
-    marginTop: -10,
+    lineHeight: 18,
+    color: theme.text.secondary,
   },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',
@@ -624,13 +733,6 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_400Regular',
     fontSize: 13,
     color: theme.text.muted,
-    marginTop: -8,
-  },
-  direction: {
-    fontFamily: 'DMSans_400Regular',
-    fontSize: 15,
-    fontStyle: 'italic',
-    color: theme.text.secondary,
   },
   variantRow: {
     flexDirection: 'row',
@@ -668,7 +770,22 @@ const styles = StyleSheet.create({
   captionToneRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: 8,
+  },
+  captionOptionButton: {
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  captionOptionButtonLarge: {
+    width: '31%',
+  },
+  captionOptionButtonSmall: {
+    width: '48%',
+  },
+  captionOptionButtonText: {
+    fontSize: 13,
   },
   batchSpinner: {
     alignSelf: 'flex-start',
@@ -676,5 +793,32 @@ const styles = StyleSheet.create({
   actions: {
     marginTop: 8,
     gap: 12,
+  },
+  splitOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10,10,10,0.58)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  splitCard: {
+    width: '100%',
+    borderRadius: 14,
+    backgroundColor: theme.bg.card,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 16,
+    gap: 12,
+  },
+  splitTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 16,
+    color: theme.text.primary,
+  },
+  splitBody: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 19,
+    color: theme.text.secondary,
   },
 });

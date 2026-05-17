@@ -15,6 +15,8 @@ import { persistOriginalPhotoUri } from '@/lib/original-storage';
 export const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000';
 const BATCH_SIZE = 5;
 const REQUEST_TIMEOUT_MS = 90_000;
+const ANALYZE_TIMEOUT_MS = 150_000;
+const ANALYZE_TIMEOUT_RETRY_COUNT = 1;
 const GENERATE_FEED_TIMEOUT_MS = 180_000;
 const SECONDS_PER_BATCH_ESTIMATE = 15;
 
@@ -79,6 +81,11 @@ function networkHint(): string {
   return 'Vérifie que le backend tourne (uvicorn) et que Mac + iPhone sont sur le même Wi‑Fi.';
 }
 
+function isAnalyzeTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.message.includes('Délai dépassé') && error.message.includes('analyze');
+}
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -124,7 +131,7 @@ async function fetchWithTimeout(
       if (externalSignal?.aborted) {
         throw new Error('Analyse annulée.');
       }
-      throw new Error(`Délai dépassé (${REQUEST_TIMEOUT_MS / 1000}s) pour ${label}. ${networkHint()}`);
+      throw new Error(`Délai dépassé (${timeoutMs / 1000}s) pour ${label}. ${networkHint()}`);
     }
     throw new Error(
       `Connexion impossible (${label}). URL : ${API_BASE}. ${networkHint()}`,
@@ -233,6 +240,7 @@ async function uploadBatch(
     { method: 'POST', body: form },
     'analyze',
     signal,
+    ANALYZE_TIMEOUT_MS,
   );
 
   const data = (await res.json()) as {
@@ -350,13 +358,42 @@ export async function analyzePhotos(
       photoTotal: photos.length,
     });
 
-    const { photos: analyzed, errors } = await uploadBatch(
-      batch,
-      styleId,
-      artisticDirection,
-      gradeIntensity,
-      signal,
-    );
+    let uploadResult: { photos: FeedPhoto[]; errors: AnalyzeBatchError[] } | null = null;
+    for (let attempt = 0; attempt <= ANALYZE_TIMEOUT_RETRY_COUNT; attempt += 1) {
+      try {
+        uploadResult = await uploadBatch(
+          batch,
+          styleId,
+          artisticDirection,
+          gradeIntensity,
+          signal,
+        );
+        break;
+      } catch (error) {
+        const canRetry =
+          isAnalyzeTimeoutError(error) &&
+          attempt < ANALYZE_TIMEOUT_RETRY_COUNT &&
+          !signal?.aborted;
+        if (!canRetry) throw error;
+        if (__DEV__) {
+          console.warn(
+            `[FeedAI analyze] lot ${batchIndex}/${batchTotal} timeout, retry ${attempt + 1}/${ANALYZE_TIMEOUT_RETRY_COUNT}`,
+          );
+        }
+        onProgress?.({
+          step: 0,
+          label: `Lot ${batchIndex}/${batchTotal} plus long que prévu… nouvelle tentative`,
+          batchIndex,
+          batchTotal,
+          photosProcessed: i,
+          photoTotal: photos.length,
+        });
+      }
+    }
+    if (!uploadResult) {
+      throw new Error(`Analyse interrompue au lot ${batchIndex}/${batchTotal}.`);
+    }
+    const { photos: analyzed, errors } = uploadResult;
     results.push(...analyzed);
     warnings.push(...formatAnalyzeWarnings(errors));
 

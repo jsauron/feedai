@@ -24,7 +24,8 @@
         "NSPhotoLibraryUsageDescription": "FeedAI Studio a besoin d’accéder à ta photothèque pour importer tes images et composer ton feed.",
         "NSPhotoLibraryAddUsageDescription": "FeedAI Studio peut enregistrer tes exports stylisés dans ta photothèque si tu le demandes.",
         "NSCameraUsageDescription": "FeedAI Studio peut utiliser la caméra uniquement si tu choisis d’ajouter une photo en direct.",
-        "NSUserNotificationsUsageDescription": "FeedAI Studio utilise les notifications locales pour te rappeler tes créneaux de publication."
+        "NSUserNotificationsUsageDescription": "FeedAI Studio utilise les notifications locales pour te rappeler tes créneaux de publication.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -33,7 +34,8 @@
         "backgroundColor": "#0A0A0A"
       },
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO"
       ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -65,6 +67,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9d8269ac-f284-4a46-aa7e-f8516ec7c189"
+      }
     }
   }
 }

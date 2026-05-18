@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
 
 export type AppLanguage = 'fr' | 'en';
@@ -1187,12 +1187,16 @@ export function useTranslation() {
     }
   }, [hydrated, load]);
 
+  const t = useCallback(
+    (key: TranslationKey, params?: TranslationParams) => translate(language, key, params),
+    [language],
+  );
+
   return {
     language,
     locale: language === 'fr' ? 'fr-FR' : 'en-US',
     preference,
     setLanguagePreference: setPreference,
-    t: (key: TranslationKey, params?: TranslationParams) =>
-      translate(language, key, params),
+    t,
   };
 }

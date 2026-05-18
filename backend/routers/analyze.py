@@ -155,7 +155,7 @@ async def analyze_photos(
                     )
                 graded_b64 = (
                     base64.b64encode(graded_bytes).decode("ascii")
-                    if settings.analyze_return_base64 and not graded_url
+                    if settings.analyze_return_base64 or graded_url
                     else None
                 )
             except HTTPException as exc:

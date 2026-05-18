@@ -358,9 +358,13 @@ async function uploadBatch(
         uri = await saveGradedImageUrl(p.graded_image_url, p.id);
       } catch (error) {
         if (__DEV__) {
-          console.warn('[FeedAI analyze] graded image download failed, using local import', error);
+          console.warn('[FeedAI analyze] graded image download failed, using base64 fallback', error);
         }
-        uri = uploadUri;
+        if (p.graded_image_base64) {
+          uri = await saveGradedImageBase64(p.graded_image_base64, p.id);
+        } else {
+          throw error;
+        }
       }
     } else if (p.graded_image_base64) {
       uri = await saveGradedImageBase64(p.graded_image_base64, p.id);

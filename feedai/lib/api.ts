@@ -12,7 +12,7 @@ import { selectPhotosForFeed } from '@/lib/photo-selection';
 import { saveGradedImageBase64 } from '@/lib/graded-storage';
 import { persistOriginalPhotoUri } from '@/lib/original-storage';
 
-const DEFAULT_PROD_API_BASE = 'https://feedai-backend.onrender.com';
+const DEFAULT_PROD_API_BASE = 'https://feedai-backend-hztk.onrender.com';
 export const API_BASE =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? (__DEV__ ? 'http://localhost:8000' : DEFAULT_PROD_API_BASE);
 const BATCH_SIZE = 5;

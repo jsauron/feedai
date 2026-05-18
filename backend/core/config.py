@@ -44,14 +44,23 @@ class Settings:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    environment = os.getenv("ENVIRONMENT", "development").strip().lower()
+    cors_origins_raw = os.getenv("CORS_ORIGINS", "").strip()
+    if cors_origins_raw:
+        cors_origins = _csv(cors_origins_raw, default=[])
+    elif environment == "production":
+        cors_origins = []
+    else:
+        cors_origins = ["*"]
+
     return Settings(
-        environment=os.getenv("ENVIRONMENT", "development").strip().lower(),
+        environment=environment,
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
         require_api_auth=_truthy(os.getenv("REQUIRE_API_AUTH", "true"), default=True),
         supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", "").strip(),
         supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
-        cors_origins=_csv(os.getenv("CORS_ORIGINS", "*"), default=["*"]),
+        cors_origins=cors_origins,
         cors_allow_credentials=_truthy(os.getenv("CORS_ALLOW_CREDENTIALS", "false")),
         supabase_account_cleanup_tables=_csv(
             os.getenv(

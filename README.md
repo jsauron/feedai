@@ -63,7 +63,7 @@ Le backend est prêt pour Render via [`render.yaml`](./render.yaml).
 Après déploiement, l’app mobile doit pointer vers l’URL Render :
 
 ```bash
-EXPO_PUBLIC_API_BASE_URL=https://feedai-backend.onrender.com
+EXPO_PUBLIC_API_BASE_URL=https://feedai-backend-hztk.onrender.com
 ```
 
 Ne mets jamais `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY` dans `feedai/.env` ou dans une variable publique Expo.

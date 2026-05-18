@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   size?: 'sm' | 'lg' | 'landing';
@@ -13,6 +14,7 @@ const GRID_MARK = require('../../assets/images/logo-grid.png');
 const WORDMARK = require('../../assets/images/logo-wordmark.png');
 
 export function FeedAILogo({ size = 'lg', variant = 'full' }: Props) {
+  const { t } = useTranslation();
   const showGrid = variant === 'grid' || variant === 'full';
   const showWordmark = variant === 'wordmark';
   const gridStyle =
@@ -40,7 +42,7 @@ export function FeedAILogo({ size = 'lg', variant = 'full' }: Props) {
         />
       ) : null}
       {(size === 'lg' || size === 'landing') && variant === 'full' ? (
-        <Text style={styles.tagline}>Ton feed Instagram, stylisé</Text>
+        <Text style={styles.tagline}>{t('welcome_tagline')}</Text>
       ) : null}
     </View>
   );

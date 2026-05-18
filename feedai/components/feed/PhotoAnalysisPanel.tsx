@@ -1,16 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/constants/theme';
+import { translate, useTranslation, type AppLanguage, type TranslationKey } from '@/lib/language';
 import type { FeedPhoto, PhotoScores } from '@/stores/feedStore';
 
-const CATEGORY_LABELS: Record<string, string> = {
-  portrait: 'Portrait',
-  selfie: 'Selfie',
-  animal: 'Animal',
-  landscape: 'Paysage',
-  lifestyle: 'Lifestyle',
-  sport: 'Sport',
-  detail: 'Détail',
+const CATEGORY_KEYS: Record<string, TranslationKey> = {
+  portrait: 'category_portrait',
+  selfie: 'category_selfie',
+  animal: 'category_animal',
+  landscape: 'category_landscape',
+  lifestyle: 'category_lifestyle',
+  sport: 'category_sport',
+  detail: 'category_detail',
 };
 
 type Props = {
@@ -32,19 +33,21 @@ function ScoreRow({ label, value }: { label: string; value: number }) {
   );
 }
 
-function formatCategory(category: string): string {
-  return CATEGORY_LABELS[category] ?? category;
+function formatCategory(category: string, language: AppLanguage): string {
+  const key = CATEGORY_KEYS[category];
+  return key ? translate(language, key) : category;
 }
 
 export function PhotoAnalysisPanel({ photo, styleName, slotLabel, slotReason }: Props) {
+  const { language, t } = useTranslation();
   const s: PhotoScores = photo.scores;
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.panelTitle}>Analyse & publication</Text>
+      <Text style={styles.panelTitle}>{t('analysis_title')}</Text>
 
       <View style={styles.overallRow}>
-        <Text style={styles.overallLabel}>Score global</Text>
+        <Text style={styles.overallLabel}>{t('analysis_overallScore')}</Text>
         <Text style={styles.overallValue}>{s.overall}</Text>
         <Text style={styles.overallMax}>/100</Text>
       </View>
@@ -54,24 +57,24 @@ export function PhotoAnalysisPanel({ photo, styleName, slotLabel, slotReason }: 
       </View>
 
       <View style={styles.metrics}>
-        <ScoreRow label="Netteté" value={s.sharpness} />
-        <ScoreRow label="Exposition" value={s.exposure} />
-        <ScoreRow label="Composition" value={s.composition} />
-        <ScoreRow label="Esthétique" value={s.aesthetic} />
-        <ScoreRow label="Naturel" value={s.naturalness} />
+        <ScoreRow label={t('analysis_sharpness')} value={s.sharpness} />
+        <ScoreRow label={t('analysis_exposure')} value={s.exposure} />
+        <ScoreRow label={t('analysis_composition')} value={s.composition} />
+        <ScoreRow label={t('analysis_aesthetic')} value={s.aesthetic} />
+        <ScoreRow label={t('analysis_naturalness')} value={s.naturalness} />
       </View>
 
       <View style={styles.meta}>
         <View style={styles.metaChip}>
-          <Text style={styles.metaChipText}>{formatCategory(s.category)}</Text>
+          <Text style={styles.metaChipText}>{formatCategory(s.category, language)}</Text>
         </View>
         {s.reject ? (
           <View style={[styles.metaChip, styles.metaChipWarn]}>
-            <Text style={styles.metaChipTextWarn}>Sous le seuil feed</Text>
+            <Text style={styles.metaChipTextWarn}>{t('analysis_rejected')}</Text>
           </View>
         ) : (
           <View style={styles.metaChip}>
-            <Text style={styles.metaChipText}>Retenue</Text>
+            <Text style={styles.metaChipText}>{t('analysis_selected')}</Text>
           </View>
         )}
       </View>
@@ -81,24 +84,24 @@ export function PhotoAnalysisPanel({ photo, styleName, slotLabel, slotReason }: 
       <View style={styles.divider} />
 
       <Text style={styles.metaLine}>
-        <Text style={styles.metaKey}>Style · </Text>
+        <Text style={styles.metaKey}>{t('analysis_style')}</Text>
         {styleName}
       </Text>
       {slotLabel ? (
         <Text style={styles.metaLine}>
-          <Text style={styles.metaKey}>Publication · </Text>
+          <Text style={styles.metaKey}>{t('analysis_publication')}</Text>
           {slotLabel}
         </Text>
       ) : null}
       {slotReason ? (
         <Text style={styles.metaLine}>
-          <Text style={styles.metaKey}>Organisation · </Text>
+          <Text style={styles.metaKey}>{t('analysis_organization')}</Text>
           {slotReason}
         </Text>
       ) : null}
       {photo.width > 0 && photo.height > 0 ? (
         <Text style={styles.metaLine}>
-          <Text style={styles.metaKey}>Dimensions · </Text>
+          <Text style={styles.metaKey}>{t('analysis_dimensions')}</Text>
           {photo.width}×{photo.height}
         </Text>
       ) : null}

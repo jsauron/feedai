@@ -2,10 +2,12 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 import { FeedAILogo } from './FeedAILogo';
 
 export function LaunchLanding() {
+  const { t } = useTranslation();
   const glowPulse = useRef(new Animated.Value(0)).current;
   const logoFloat = useRef(new Animated.Value(0)).current;
   const ringSpin = useRef(new Animated.Value(0)).current;
@@ -117,7 +119,7 @@ export function LaunchLanding() {
         <FeedAILogo variant="grid" size="landing" />
       </Animated.View>
       <Text style={styles.title}>FeedAI Studio</Text>
-      <Text style={styles.subtitle}>Ton feed Instagram, stylisé</Text>
+      <Text style={styles.subtitle}>{t('welcome_tagline')}</Text>
     </View>
   );
 }

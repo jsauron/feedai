@@ -24,6 +24,8 @@ class Settings:
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
+    supabase_graded_bucket: str
+    analyze_return_base64: bool
     cors_origins: list[str]
     cors_allow_credentials: bool
     supabase_account_cleanup_tables: list[str]
@@ -60,6 +62,13 @@ def get_settings() -> Settings:
         supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", "").strip(),
         supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+        supabase_graded_bucket=os.getenv("SUPABASE_GRADED_BUCKET", "feeds").strip() or "feeds",
+        analyze_return_base64=_truthy(
+            os.getenv(
+                "ANALYZE_RETURN_BASE64",
+                "false" if environment == "production" else "true",
+            )
+        ),
         cors_origins=cors_origins,
         cors_allow_credentials=_truthy(os.getenv("CORS_ALLOW_CREDENTIALS", "false")),
         supabase_account_cleanup_tables=_csv(

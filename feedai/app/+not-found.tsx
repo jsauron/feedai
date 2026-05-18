@@ -2,15 +2,18 @@ import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 export default function NotFoundScreen() {
+  const { t } = useTranslation();
+
   return (
     <>
-      <Stack.Screen options={{ title: 'Introuvable' }} />
+      <Stack.Screen options={{ title: t('notFound_title') }} />
       <View style={styles.container}>
-        <Text style={styles.title}>Cette page n’existe pas.</Text>
+        <Text style={styles.title}>{t('notFound_message')}</Text>
         <Link href="/">
-          <Text style={styles.link}>Retour à l’accueil</Text>
+          <Text style={styles.link}>{t('feed_backHome')}</Text>
         </Link>
       </View>
     </>

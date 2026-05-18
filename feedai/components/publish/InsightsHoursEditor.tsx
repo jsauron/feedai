@@ -21,6 +21,7 @@ import {
   formatInsightsSlot,
   needsTimezoneConversion,
 } from '@/lib/insights-timezone';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   /** Heures effectives affichées (défauts pays + surcharges utilisateur). */
@@ -55,6 +56,24 @@ function parseSlot(text: string): InsightsTimeSlot | null {
   return { hour, minute };
 }
 
+function getAudienceLabel(code: InsightsAudienceCountryCode, language: 'fr' | 'en'): string {
+  if (language === 'fr') return getInsightsAudienceLabel(code);
+  const labels: Record<InsightsAudienceCountryCode, string> = {
+    FR: 'France',
+    BE: 'Belgium',
+    CH: 'Switzerland',
+    CA: 'Canada',
+    US: 'United States',
+    GB: 'United Kingdom',
+    DE: 'Germany',
+    ES: 'Spain',
+    IT: 'Italy',
+    MA: 'Morocco',
+    OTHER: 'Other',
+  };
+  return labels[code] ?? 'your audience';
+}
+
 export function InsightsHoursEditor({
   displayHours,
   customized,
@@ -63,8 +82,9 @@ export function InsightsHoursEditor({
   onChange,
   onClear,
 }: Props) {
+  const { language, t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const audienceLabel = getInsightsAudienceLabel(audienceCountry);
+  const audienceLabel = getAudienceLabel(audienceCountry, language);
   const summary = buildHoursSummary(displayHours);
   const deviceTz = getDeviceTimezoneLabel();
   const audienceTz = getAudienceTimezone(audienceCountry);
@@ -79,9 +99,9 @@ export function InsightsHoursEditor({
     <View style={styles.wrap}>
       <Pressable onPress={() => setExpanded((e) => !e)} style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Heures Instagram Insights</Text>
+          <Text style={styles.title}>{t('insights_title')}</Text>
           <Text style={styles.headerSub} numberOfLines={2}>
-            {customized ? 'Créneaux personnalisés' : 'Meilleures heures recommandées'} ·{' '}
+            {customized ? t('insights_custom') : t('insights_recommendedHours')} ·{' '}
             {audienceLabel}
           </Text>
           {!expanded && summary ? (
@@ -95,21 +115,23 @@ export function InsightsHoursEditor({
 
       {!expanded ? (
         <Pressable onPress={() => setExpanded(true)} style={styles.editCta}>
-          <Text style={styles.editCtaText}>Modifier les heures</Text>
+          <Text style={styles.editCtaText}>{t('insights_edit')}</Text>
         </Pressable>
       ) : null}
 
       {expanded ? (
         <View style={styles.body}>
           <Text style={styles.hint}>
-            Heures préremplies selon les créneaux types pour {audienceLabel} (fuseau{' '}
-            {audienceTzLabel}). Ajuste-les si tes Insights Instagram diffèrent.{' '}
-            {convertsTz
-              ? `FeedAI Studio les convertit automatiquement en ${deviceTzLabel} (${deviceTz}) pour tes rappels.`
-              : `Tes rappels utilisent le même fuseau (${deviceTzLabel}).`}
+            {t('insights_hint', {
+              audience: audienceLabel,
+              timezone: audienceTzLabel,
+              tzNote: convertsTz
+                ? t('insights_tzConverted', { deviceTzLabel, deviceTz })
+                : t('insights_tzSame', { deviceTzLabel }),
+            })}
           </Text>
 
-          <Text style={styles.subLabel}>Audience Insights (pays)</Text>
+          <Text style={styles.subLabel}>{t('insights_audienceCountry')}</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -122,7 +144,7 @@ export function InsightsHoursEditor({
                   onPress={() => onAudienceCountryChange(c.code)}
                   style={[styles.countryChip, active && styles.countryChipActive]}>
                   <Text style={[styles.countryChipText, active && styles.countryChipTextActive]}>
-                    {c.label}
+                    {getAudienceLabel(c.code, language)}
                   </Text>
                 </Pressable>
               );
@@ -168,7 +190,7 @@ export function InsightsHoursEditor({
 
           {customized ? (
             <Pressable onPress={onClear} hitSlop={8}>
-              <Text style={styles.clear}>Réinitialiser aux heures recommandées</Text>
+              <Text style={styles.clear}>{t('insights_clear')}</Text>
             </Pressable>
           ) : null}
         </View>

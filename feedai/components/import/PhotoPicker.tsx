@@ -15,6 +15,7 @@ import {
 
 import { theme } from '@/constants/theme';
 import { compressImage, makePhotoId } from '@/lib/images';
+import { useTranslation } from '@/lib/language';
 import { extractPhotoMetadata } from '@/lib/photo-metadata';
 import { persistPhotoUri } from '@/lib/photo-storage';
 import { flushUiFrame } from '@/lib/ui-flush';
@@ -33,17 +34,18 @@ export function PhotoPicker() {
   const removePhoto = usePhotoStore((s) => s.removePhoto);
   const setCompressing = usePhotoStore((s) => s.setCompressing);
   const setCompressProgress = usePhotoStore((s) => s.setCompressProgress);
+  const { t } = useTranslation();
 
   const pickImages = useCallback(async () => {
     const remaining = PHOTO_LIMIT - photos.length;
     if (remaining <= 0) {
-      Alert.alert('Limite atteinte', `Maximum ${PHOTO_LIMIT} photos par session.`);
+      Alert.alert(t('import_pickerLimitTitle'), t('import_pickerLimitMessage', { count: PHOTO_LIMIT }));
       return;
     }
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Accès refusé', 'Autorise l’accès à la photothèque dans Réglages.');
+      Alert.alert(t('import_pickerDeniedTitle'), t('import_pickerDeniedMessage'));
       return;
     }
 
@@ -89,12 +91,12 @@ export function PhotoPicker() {
         });
       }
     } catch {
-      Alert.alert('Erreur', 'Impossible de traiter certaines photos.');
+      Alert.alert(t('common_error'), t('import_pickerError'));
     } finally {
       setCompressing(false);
       setCompressProgress(0, 0);
     }
-  }, [addPhoto, photos.length, setCompressing, setCompressProgress]);
+  }, [addPhoto, photos.length, setCompressing, setCompressProgress, t]);
 
   const canAddMore = photos.length < PHOTO_LIMIT;
 
@@ -104,18 +106,18 @@ export function PhotoPicker() {
         <View style={styles.overlay}>
           <View style={styles.overlayCard}>
             <ActivityIndicator size="large" color={theme.accent.primary} />
-            <Text style={styles.overlayTitle}>Préparation des photos</Text>
+            <Text style={styles.overlayTitle}>{t('import_pickerPreparing')}</Text>
             <Text style={styles.overlaySub}>
               {compressTotal > 0
-                ? `Photo ${compressCurrent} / ${compressTotal}`
-                : 'Compression et enregistrement…'}
+                ? t('import_pickerProgress', { current: compressCurrent, total: compressTotal })
+                : t('import_pickerCompressing')}
             </Text>
           </View>
         </View>
       </Modal>
 
       <Text style={styles.count}>
-        {photos.length} / {PHOTO_LIMIT} photos
+        {t('import_pickerCount', { count: photos.length, limit: PHOTO_LIMIT })}
       </Text>
 
       {photos.length === 0 ? (
@@ -126,19 +128,19 @@ export function PhotoPicker() {
           {isCompressing ? (
             <>
               <ActivityIndicator size="large" color={theme.accent.primary} />
-              <Text style={styles.dropZoneTitle}>Préparation des photos</Text>
+              <Text style={styles.dropZoneTitle}>{t('import_pickerPreparing')}</Text>
               <Text style={styles.dropZoneBody}>
                 {compressTotal > 0
-                  ? `Photo ${compressCurrent} / ${compressTotal}`
-                  : 'Compression et enregistrement…'}
+                  ? t('import_pickerProgress', { current: compressCurrent, total: compressTotal })
+                  : t('import_pickerCompressing')}
               </Text>
             </>
           ) : (
             <>
               <Text style={styles.dropZoneEmoji}>＋</Text>
-              <Text style={styles.dropZoneTitle}>Choisir depuis la galerie</Text>
+              <Text style={styles.dropZoneTitle}>{t('import_pickerChoose')}</Text>
               <Text style={styles.dropZoneBody}>
-                Jusqu’à {PHOTO_LIMIT} images · sélection multiple
+                {t('import_pickerLimitHint', { count: PHOTO_LIMIT })}
               </Text>
             </>
           )}
@@ -167,12 +169,12 @@ export function PhotoPicker() {
               {isCompressing ? (
                 <ActivityIndicator color={theme.accent.primary} />
               ) : (
-                <Text style={styles.addMoreText}>+ Ajouter depuis la galerie</Text>
+                <Text style={styles.addMoreText}>{t('import_pickerAddMore')}</Text>
               )}
             </Pressable>
           ) : null}
 
-          <Text style={styles.hint}>Appui long sur une photo pour la retirer</Text>
+          <Text style={styles.hint}>{t('import_pickerRemoveHint')}</Text>
         </>
       )}
     </View>

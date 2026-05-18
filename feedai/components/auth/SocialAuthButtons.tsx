@@ -10,6 +10,7 @@ import {
   signInWithOAuth,
   type OAuthProvider,
 } from '@/lib/auth-oauth';
+import { useTranslation } from '@/lib/language';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 type Props = {
@@ -20,21 +21,21 @@ type Props = {
 const PROVIDERS: {
   id: OAuthProvider;
   icon: ComponentProps<typeof FontAwesome>['name'];
-  label: string;
 }[] = [
-  { id: 'google', icon: 'google', label: 'Continuer avec Google' },
-  { id: 'apple', icon: 'apple', label: 'Continuer avec Apple' },
+  { id: 'google', icon: 'google' },
+  { id: 'apple', icon: 'apple' },
 ];
 
 export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
   const [loading, setLoading] = useState<OAuthProvider | null>(null);
+  const { t } = useTranslation();
 
   if (!isSupabaseConfigured) {
     return (
       <View style={styles.hintBox}>
-        <Text style={styles.hintTitle}>Connexion indisponible</Text>
+        <Text style={styles.hintTitle}>{t('auth_unavailableTitle')}</Text>
         <Text style={styles.hintBody}>
-          La connexion Google et Apple est temporairement indisponible.
+          {t('auth_socialUnavailable')}
         </Text>
       </View>
     );
@@ -50,11 +51,11 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
       }
       onSuccess?.(provider);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Connexion impossible';
+      const msg = e instanceof Error ? e.message : t('auth_unavailableTitle');
       if (!msg.includes('annulée')) {
         Alert.alert(
           getOAuthProviderLabel(provider),
-          'La connexion est momentanément indisponible. Réessaie dans un instant.',
+          t('auth_unavailableMessage'),
         );
       }
     } finally {
@@ -75,12 +76,13 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
           ) : (
             <FontAwesome name={p.icon} size={18} color={theme.text.primary} style={styles.icon} />
           )}
-          <Text style={styles.btnText}>{p.label}</Text>
+          <Text style={styles.btnText}>
+            {p.id === 'google' ? t('auth_continueGoogle') : t('auth_continueApple')}
+          </Text>
         </Pressable>
       ))}
       <Text style={styles.footnote}>
-        Connexion sécurisée. En continuant, tu acceptes les Conditions d’utilisation et la Politique
-        de confidentialité.
+        {t('auth_socialFootnote')}
       </Text>
     </View>
   );

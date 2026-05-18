@@ -15,6 +15,7 @@ import {
 
 import { theme } from '@/constants/theme';
 import { compressImage, makePhotoId } from '@/lib/images';
+import { useTranslation } from '@/lib/language';
 import { extractPhotoMetadata } from '@/lib/photo-metadata';
 import { persistPhotoUri } from '@/lib/photo-storage';
 import { flushUiFrame } from '@/lib/ui-flush';
@@ -32,25 +33,26 @@ type Props = {
 };
 
 export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChange }: Props) {
+  const { t } = useTranslation();
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressCurrent, setCompressCurrent] = useState(0);
   const [compressTotal, setCompressTotal] = useState(0);
 
   const progressLabel =
     compressTotal > 0
-      ? `Photo ${compressCurrent} / ${compressTotal}`
-      : 'Import depuis la galerie…';
+      ? t('import_pickerProgress', { current: compressCurrent, total: compressTotal })
+      : t('add_pickerImporting');
 
   const pickImages = useCallback(async () => {
     const remaining = maxPhotos - photos.length;
     if (remaining <= 0) {
-      Alert.alert('Limite atteinte', `Tu peux ajouter au maximum ${maxPhotos} photo(s) pour ce feed.`);
+      Alert.alert(t('add_limitTitle'), t('add_pickerLimitMessage', { count: maxPhotos }));
       return;
     }
 
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Accès refusé', 'Autorise l’accès à la photothèque dans Réglages.');
+      Alert.alert(t('import_pickerDeniedTitle'), t('import_pickerDeniedMessage'));
       return;
     }
 
@@ -102,13 +104,13 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
         onChange(next);
       }
     } catch {
-      Alert.alert('Erreur', 'Impossible de traiter certaines photos.');
+      Alert.alert(t('common_error'), t('import_pickerError'));
     } finally {
       setIsCompressing(false);
       setCompressCurrent(0);
       setCompressTotal(0);
     }
-  }, [importIndexBase, maxPhotos, onChange, photos]);
+  }, [importIndexBase, maxPhotos, onChange, photos, t]);
 
   const removePhoto = (id: string) => {
     onChange(photos.filter((p) => p.id !== id));
@@ -122,15 +124,19 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <ActivityIndicator color={theme.accent.primary} size="large" />
-            <Text style={styles.modalTitle}>Préparation des photos</Text>
+            <Text style={styles.modalTitle}>{t('import_pickerPreparing')}</Text>
             <Text style={styles.modalText}>{progressLabel}</Text>
           </View>
         </View>
       </Modal>
 
       <Text style={styles.count}>
-        {photos.length} / {maxPhotos} nouvelle{photos.length > 1 ? 's' : ''} photo
-        {maxPhotos > 1 ? 's' : ''}
+        {t('add_pickerCount', {
+          current: photos.length,
+          max: maxPhotos,
+          plural: photos.length > 1 ? 's' : '',
+          maxPlural: maxPhotos > 1 ? 's' : '',
+        })}
       </Text>
 
       {photos.length === 0 ? (
@@ -141,15 +147,15 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
           {isCompressing ? (
             <>
               <ActivityIndicator size="large" color={theme.accent.primary} />
-              <Text style={styles.dropZoneTitle}>Préparation des photos</Text>
+              <Text style={styles.dropZoneTitle}>{t('import_pickerPreparing')}</Text>
               <Text style={styles.dropZoneBody}>{progressLabel}</Text>
             </>
           ) : (
             <>
               <Text style={styles.dropZoneEmoji}>＋</Text>
-              <Text style={styles.dropZoneTitle}>Choisir depuis la galerie</Text>
+              <Text style={styles.dropZoneTitle}>{t('import_pickerChoose')}</Text>
               <Text style={styles.dropZoneBody}>
-                Jusqu’à {maxPhotos} image{maxPhotos > 1 ? 's' : ''} · sélection multiple
+                {t('import_pickerLimitHint', { count: maxPhotos })}
               </Text>
             </>
           )}
@@ -181,12 +187,12 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
                   <Text style={styles.addMoreBusyText}>{progressLabel}</Text>
                 </>
               ) : (
-                <Text style={styles.addMoreText}>+ Ajouter depuis la galerie</Text>
+                <Text style={styles.addMoreText}>{t('import_pickerAddMore')}</Text>
               )}
             </Pressable>
           ) : null}
 
-          <Text style={styles.hint}>Appui long sur une photo pour la retirer</Text>
+          <Text style={styles.hint}>{t('import_pickerRemoveHint')}</Text>
         </>
       )}
     </View>

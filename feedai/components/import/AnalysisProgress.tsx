@@ -5,9 +5,9 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { theme } from '@/constants/theme';
 import {
   estimatePipelineSeconds,
-  getPipelineSteps,
   type PipelineProgressUpdate,
 } from '@/lib/api';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   progress: PipelineProgressUpdate;
@@ -20,26 +20,35 @@ type Props = {
   title?: string;
 };
 
-function formatRemaining(seconds: number): string {
+function formatRemaining(seconds: number, t: ReturnType<typeof useTranslation>['t']): string {
   if (seconds >= 120) {
     const min = Math.ceil(seconds / 60);
-    return `~${min} min restantes`;
+    return t('progress_remaining', { value: `${min} min` });
   }
   if (seconds >= 60) {
-    return '~1 min restante';
+    return t('progress_remaining', { value: '1 min' });
   }
-  return `~${Math.max(5, Math.ceil(seconds))} s restantes`;
+  return t('progress_remaining', { value: `${Math.max(5, Math.ceil(seconds))} s` });
 }
 
-function buildStatusLine(progress: PipelineProgressUpdate, photoCount: number): string | null {
+function buildStatusLine(
+  progress: PipelineProgressUpdate,
+  photoCount: number,
+  t: ReturnType<typeof useTranslation>['t'],
+): string | null {
   if (progress.step === 0 && progress.batchTotal && progress.batchTotal > 0) {
     const lot = progress.batchIndex ?? 1;
     const processed = progress.photosProcessed ?? 0;
-    return `Lot ${lot}/${progress.batchTotal} · ${processed}/${photoCount} photos envoyées et analysées`;
+    return t('progress_batch', {
+      batch: lot,
+      total: progress.batchTotal,
+      done: processed,
+      photos: photoCount,
+    });
   }
   if (progress.step === 4 && progress.photoTotal) {
     const current = progress.photosProcessed ?? 0;
-    return `Enregistrement ${current}/${progress.photoTotal}`;
+    return t('progress_saving', { current, total: progress.photoTotal });
   }
   return null;
 }
@@ -69,9 +78,17 @@ export function AnalysisProgress({
   error,
   running,
   onRetry,
-  title = 'Création de ton feed',
+  title,
 }: Props) {
-  const steps = getPipelineSteps();
+  const { t } = useTranslation();
+  const resolvedTitle = title ?? t('analyze_createTitle');
+  const steps = [
+    { step: 0, label: t('pipeline_step0') },
+    { step: 1, label: t('pipeline_step1') },
+    { step: 2, label: t('pipeline_step2') },
+    { step: 3, label: t('pipeline_step3') },
+    { step: 4, label: t('pipeline_step4') },
+  ];
   const [now, setNow] = useState(Date.now());
   const [displayStep, setDisplayStep] = useState(progress.step);
 
@@ -107,23 +124,23 @@ export function AnalysisProgress({
 
   const etaText = useMemo(() => {
     if (!running || error) {
-      return error ? 'Échec de la connexion au serveur' : 'Terminé';
+      return error ? t('progress_failed') : t('common_done');
     }
     if (progress.step === 0 && photoCount > 0) {
-      return formatRemaining(remainingSec);
+      return formatRemaining(remainingSec, t);
     }
     if (remainingSec > 0) {
-      return formatRemaining(remainingSec);
+      return formatRemaining(remainingSec, t);
     }
-    return 'Encore un instant…';
-  }, [running, error, progress.step, photoCount, remainingSec]);
+    return t('common_loading');
+  }, [running, error, progress.step, photoCount, remainingSec, t]);
 
-  const statusLine = buildStatusLine(progress, photoCount);
+  const statusLine = buildStatusLine(progress, photoCount, t);
   const activeStep = Math.min(displayStep, steps.length - 1);
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title}>{resolvedTitle}</Text>
       <Text style={styles.eta}>{etaText}</Text>
       {statusLine ? <Text style={styles.status}>{statusLine}</Text> : null}
 
@@ -156,7 +173,7 @@ export function AnalysisProgress({
 
       {running && !error && photoCount > 0 ? (
         <Text style={styles.hint}>
-          L’analyse peut prendre plusieurs minutes selon le nombre de photos et la connexion.
+          {t('progress_hint')}
         </Text>
       ) : null}
 
@@ -165,7 +182,7 @@ export function AnalysisProgress({
           <Text style={styles.error}>{error}</Text>
           {onRetry ? (
             <Pressable onPress={onRetry} style={styles.retry}>
-              <Text style={styles.retryText}>Réessayer</Text>
+              <Text style={styles.retryText}>{t('common_retry')}</Text>
             </Pressable>
           ) : null}
         </>

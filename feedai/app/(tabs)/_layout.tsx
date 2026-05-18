@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandedLoader } from '@/components/brand/BrandedLoader';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import { useUserStore } from '@/stores/userStore';
 
 function TabBarIcon(props: {
@@ -19,10 +20,11 @@ export default function TabLayout() {
   const session = useUserStore((s) => s.session);
   const isLoading = useUserStore((s) => s.isLoading);
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 8 : 4);
 
   if (isLoading) {
-    return <BrandedLoader message="Connexion en cours…" subMessage="Un instant" />;
+    return <BrandedLoader message={t('auth_processing')} subMessage={t('common_loading')} />;
   }
 
   if (!session) {
@@ -52,28 +54,28 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Accueil',
+          title: 'FeedAI',
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
         }}
       />
       <Tabs.Screen
         name="import"
         options={{
-          title: 'Importer',
+          title: t('tabs_import'),
           tabBarIcon: ({ color }) => <TabBarIcon name="photo" color={color} />,
         }}
       />
       <Tabs.Screen
         name="styles"
         options={{
-          title: 'Styles',
+          title: t('tabs_styles'),
           tabBarIcon: ({ color }) => <TabBarIcon name="paint-brush" color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profil',
+          title: t('tabs_profile'),
           tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} />,
         }}
       />

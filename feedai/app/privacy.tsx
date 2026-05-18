@@ -4,44 +4,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 export default function PrivacyScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Politique de confidentialité</Text>
-        <Text style={styles.updated}>Mise à jour : mai 2026</Text>
+        <Text style={styles.title}>{t('legal_privacyTitle')}</Text>
+        <Text style={styles.updated}>{t('legal_updated')}</Text>
 
-        <Section
-          title="Données collectées"
-          body="FeedAI Studio peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication et consentement marketing."
-        />
-        <Section
-          title="Finalités"
-          body="Ces données servent à fournir l’analyse IA, sauvegarder tes projets, améliorer la stabilité du service et envoyer des emails uniquement si tu as donné un consentement explicite."
-        />
-        <Section
-          title="Stockage"
-          body="Les données sont stockées de façon sécurisée. Certaines analyses peuvent utiliser des services partenaires strictement pour exécuter les fonctionnalités demandées."
-        />
-        <Section
-          title="Durée de conservation"
-          body="Les données sont conservées tant que le compte est actif, puis supprimées ou anonymisées selon les obligations légales applicables."
-        />
-        <Section
-          title="Tes droits (RGPD)"
-          body="Tu peux demander l’accès, la rectification, la suppression, l’opposition, et retirer ton consentement marketing à tout moment depuis l’app."
-        />
-        <Section
-          title="Contact"
-          body="Pour toute demande RGPD ou support : support@feedai.app"
-        />
+        <Section title={t('legal_privacyDataTitle')} body={t('legal_privacyDataBody')} />
+        <Section title={t('legal_privacyPurposeTitle')} body={t('legal_privacyPurposeBody')} />
+        <Section title={t('legal_privacyStorageTitle')} body={t('legal_privacyStorageBody')} />
+        <Section title={t('legal_privacyRetentionTitle')} body={t('legal_privacyRetentionBody')} />
+        <Section title={t('legal_privacyRightsTitle')} body={t('legal_privacyRightsBody')} />
+        <Section title={t('legal_privacyContactTitle')} body={t('legal_privacyContactBody')} />
 
         <View style={styles.actions}>
-          <Button title="Ouvrir les Conditions d’utilisation" variant="ghost" onPress={() => router.push('/terms' as never)} />
-          <Button title="Retour" onPress={() => router.back()} />
+          <Button title={t('legal_openTerms')} variant="ghost" onPress={() => router.push('/terms' as never)} />
+          <Button title={t('common_back')} onPress={() => router.back()} />
         </View>
       </ScrollView>
     </SafeAreaView>

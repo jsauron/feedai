@@ -28,16 +28,43 @@ import { getArtisticDirectionForStyle } from '@/lib/style-direction';
 import { theme } from '@/constants/theme';
 import { getExcludedFeedPhotos } from '@/lib/feed-excluded';
 import { getFeedDisplayName } from '@/lib/feed-display-name';
+import { translate, useTranslation, type TranslationKey } from '@/lib/language';
 import { cleanupPublishPlanHero, clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
-import { FEED_VARIANT_LABELS, getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
+import { getLocalizedStyleCopy } from '@/lib/style-copy';
+import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
 import { useFeedStore } from '@/stores/feedStore';
 import { PHOTO_LIMIT } from '@/stores/photoStore';
 import { usePublishStore } from '@/stores/publishStore';
+
+function getCaptionCategoryLabel(id: CaptionCategory, language: 'fr' | 'en'): string {
+  return translate(language, `caption_category_${id}` as TranslationKey);
+}
+
+function getCaptionToneLabel(id: CaptionTone, language: 'fr' | 'en'): string {
+  return translate(language, `caption_tone_${id}` as TranslationKey);
+}
+
+function getHashtagModeLabel(id: HashtagMode, language: 'fr' | 'en'): string {
+  if (id === 'none') return translate(language, 'feed_hashtagNone');
+  if (id === 'discreet') return translate(language, 'feed_hashtagDiscreet');
+  return translate(language, 'feed_hashtagDiscovery');
+}
+
+function getVariantLabel(index: number, language: 'fr' | 'en'): string | null {
+  const keys: TranslationKey[] = [
+    'feed_variantEditorial',
+    'feed_variantVariety',
+    'feed_variantChrono',
+  ];
+  const key = keys[index];
+  return key ? translate(language, key) : null;
+}
 
 export default function FeedDetailScreen() {
   const { id, added } = useLocalSearchParams<{ id: string; added?: string }>();
   const router = useRouter();
   const navigation = useNavigation();
+  const { language, t } = useTranslation();
   const feed = useFeedStore((s) => s.getFeed(id ?? ''));
   const feeds = useFeedStore((s) => s.feeds);
   const renameFeed = useFeedStore((s) => s.renameFeed);
@@ -73,7 +100,7 @@ export default function FeedDetailScreen() {
   const feedListIndex = feed ? feeds.findIndex((f) => f.id === feed.id) : -1;
   const feedDisplayName = feed
     ? getFeedDisplayName(feed, feedListIndex >= 0 ? feeds.length - feedListIndex : undefined)
-    : 'Mon feed';
+    : t('feed_defaultName');
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: feedDisplayName });
@@ -88,10 +115,10 @@ export default function FeedDetailScreen() {
     if (!Number.isFinite(n) || n < 1) return;
     addedToastShown.current = true;
     Alert.alert(
-      'Photos ajoutées',
-      `${n} photo${n > 1 ? 's' : ''} intégrée${n > 1 ? 's' : ''} au feed. La grille a été recalculée.`,
+      t('feed_addedTitle'),
+      t('feed_addedMessage', { count: n, plural: n > 1 ? 's' : '' }),
     );
-  }, [added]);
+  }, [added, t]);
 
   const slots = useMemo(
     () => (feed && variant ? getVariantSlots(variant, feed.photos) : []),
@@ -164,13 +191,14 @@ export default function FeedDetailScreen() {
   if (!feed || !variant) {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>Feed introuvable</Text>
-        <Button title="Retour à l’accueil" onPress={() => router.replace('/(tabs)')} />
+        <Text style={styles.title}>{t('feed_missingTitle')}</Text>
+        <Button title={t('feed_backHome')} onPress={() => router.replace('/(tabs)')} />
       </View>
     );
   }
 
   const style = getStyleById(feed.styleId);
+  const styleCopy = style ? getLocalizedStyleCopy(style, language) : null;
   const gradePercent = Math.round((feed.gradeIntensity ?? 0.85) * 100);
 
   const openViewer = (slotIndex: number, heroPhotoId: string) => {
@@ -188,11 +216,11 @@ export default function FeedDetailScreen() {
   const openSwap = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
-      'Échanger deux photos',
-      'Choisis la première photo à déplacer, puis la seconde.',
+      t('feed_swapTitle'),
+      t('feed_swapMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Continuer', onPress: () => setSwapSourceId('__pick__') },
+        { text: t('common_cancel'), style: 'cancel' },
+        { text: t('common_continue'), onPress: () => setSwapSourceId('__pick__') },
       ],
     );
   };
@@ -213,7 +241,7 @@ export default function FeedDetailScreen() {
     const absorbedHeroId = slots[sourceSlotIndex]?.photoIds[0];
     const err = mergeSlotsIntoCarousel(feed.id, sourceSlotIndex, targetSlotIndex);
     if (err) {
-      Alert.alert('Carrousel', err);
+      Alert.alert(t('feed_carouselTitle'), err);
       return;
     }
     if (absorbedHeroId) {
@@ -241,7 +269,7 @@ export default function FeedDetailScreen() {
     const err = splitCarouselSlot(feed.id, splitCarouselTargetIndex);
     setSplitCarouselTargetIndex(null);
     if (err) {
-      Alert.alert('Carrousel', err);
+      Alert.alert(t('feed_carouselTitle'), err);
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -250,12 +278,12 @@ export default function FeedDetailScreen() {
   const handleAuthorizeExcluded = (photoId: string) => {
     const err = authorizePhotoInFeed(feed.id, photoId);
     if (err) {
-      Alert.alert('Autorisation', err);
+      Alert.alert(t('feed_authorizationTitle'), err);
       return;
     }
     setExcludedViewerId(null);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert('Photo autorisée', 'Elle a été ajoutée en fin de grille.');
+    Alert.alert(t('feed_authorizedTitle'), t('feed_authorizedMessage'));
   };
 
   const handleExcludedDropOnSlot = (
@@ -265,7 +293,7 @@ export default function FeedDetailScreen() {
   ) => {
     const err = authorizePhotoInFeed(feed.id, photoId);
     if (err) {
-      Alert.alert('Autorisation', err);
+      Alert.alert(t('feed_authorizationTitle'), err);
       return;
     }
     const fresh = useFeedStore.getState().getFeed(feed.id);
@@ -287,8 +315,8 @@ export default function FeedDetailScreen() {
     if (!slot) return;
     if (slot.photoIds.length > 1) {
       Alert.alert(
-        'Hors grille',
-        'Scinde d’abord ce carrousel, puis glisse chaque photo vers la zone hors grille.',
+        t('feed_offGridTitle'),
+        t('feed_offGridSplitFirst'),
       );
       return;
     }
@@ -296,7 +324,7 @@ export default function FeedDetailScreen() {
     if (!photoId) return;
     const err = excludePhotoFromFeed(feed.id, photoId);
     if (err) {
-      Alert.alert('Hors grille', err);
+      Alert.alert(t('feed_offGridTitle'), err);
       return;
     }
     const publishStore = usePublishStore.getState();
@@ -326,7 +354,7 @@ export default function FeedDetailScreen() {
   const handleDeletePhoto = (photoId: string) => {
     const err = removePhotoFromFeed(feed.id, photoId);
     if (err) {
-      Alert.alert('Suppression', err);
+      Alert.alert(t('feed_deletePhotoTitle'), err);
       return;
     }
     const publishStore = usePublishStore.getState();
@@ -345,7 +373,7 @@ export default function FeedDetailScreen() {
   const runBatchCaptions = async () => {
     if (!style || batchCaptionsLoading) return;
     if (missingCaptionSlots === 0) {
-      Alert.alert('Légendes', 'Toutes les publications ont déjà des légendes en cache.');
+      Alert.alert(t('feed_captionsTitle'), t('feed_allCaptionsCachedMessage'));
       return;
     }
     setBatchCaptionsLoading(true);
@@ -371,16 +399,20 @@ export default function FeedDetailScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const tagNote =
         hashtagMode !== 'none' && result.hashtags.size > 0
-          ? ` Hashtags (${hashtagMode}) inclus.`
+          ? t('feed_hashtagsIncluded', { mode: getHashtagModeLabel(hashtagMode, language) })
           : '';
       Alert.alert(
-        'Légendes',
-        `${result.captions.size} photo${result.captions.size > 1 ? 's' : ''} mises à jour.${tagNote} Ouvre une publication pour copier.`,
+        t('feed_captionsTitle'),
+        t('feed_batchCaptionSuccess', {
+          count: result.captions.size,
+          plural: result.captions.size > 1 ? 's' : '',
+          tagNote,
+        }),
       );
     } catch (e) {
       Alert.alert(
-        'Légendes',
-        e instanceof Error ? e.message : 'Génération batch interrompue.',
+        t('feed_captionsTitle'),
+        e instanceof Error ? e.message : t('feed_batchCaptionInterrupted'),
       );
     } finally {
       setBatchCaptionsLoading(false);
@@ -390,12 +422,12 @@ export default function FeedDetailScreen() {
 
   const confirmDelete = () => {
     Alert.alert(
-      'Supprimer ce feed ?',
-      'Tu pourras en créer un nouveau depuis Importer. Cette action est irréversible.',
+      t('feed_deleteFeedTitle'),
+      t('feed_deleteFeedMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Supprimer',
+          text: t('common_delete'),
           style: 'destructive',
           onPress: () => {
             const publishStore = usePublishStore.getState();
@@ -423,43 +455,47 @@ export default function FeedDetailScreen() {
         <View style={styles.titleRow}>
           <Text style={styles.kicker}>{feedDisplayName}</Text>
           <Pressable onPress={() => setRenameVisible(true)} hitSlop={8}>
-            <Text style={styles.renameLink}>Renommer</Text>
+            <Text style={styles.renameLink}>{t('feed_rename')}</Text>
           </Pressable>
         </View>
 
         <View style={styles.stylePanel}>
           <View style={styles.styleHeader}>
             <View style={styles.styleCopy}>
-              <Text style={styles.styleEyebrow}>Style appliqué</Text>
+              <Text style={styles.styleEyebrow}>{t('feed_styleApplied')}</Text>
               <Text style={styles.styleName}>
                 {style?.emoji ? `${style.emoji} ` : ''}
-                {style?.name ?? feed.styleId}
+                {styleCopy?.name ?? feed.styleId}
               </Text>
             </View>
             <View style={styles.intensityBadge}>
               <Text style={styles.intensityText}>{gradePercent}%</Text>
             </View>
           </View>
-          {style?.description ? (
-            <Text style={styles.styleDescription}>{style.description}</Text>
+          {styleCopy?.description ? (
+            <Text style={styles.styleDescription}>{styleCopy.description}</Text>
           ) : null}
           <Button
-            title="Ré-appliquer ou ajuster"
+            title={t('feed_reapplyAdjust')}
             variant="ghost"
             onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}
           />
         </View>
 
         <Text style={styles.hint}>
-          Grille 4:5 Instagram · carrousels rafale / GPS · disposition éditoriale ·{' '}
-          {carouselCount > 0 ? `${carouselCount} carrousel(s)` : 'posts uniques'}
+          {t('feed_hint', {
+            summary:
+              carouselCount > 0
+                ? `${carouselCount} ${t('feed_carouselTitle').toLowerCase()}(s)`
+                : t('feed_uniquePosts'),
+          })}
         </Text>
 
         <View style={styles.variantRow}>
           {feed.variants.map((v, i) => (
             <FeedVariantTab
               key={v.id}
-              label={FEED_VARIANT_LABELS[i] ?? `Variante ${i + 1}`}
+              label={getVariantLabel(i, language) ?? t('feed_variant', { index: i + 1 })}
               selected={i === feed.activeVariantIndex}
               onPress={() => setActiveVariant(feed.id, i)}
             />
@@ -468,10 +504,10 @@ export default function FeedDetailScreen() {
 
         <Text style={styles.gridHint}>
           {swapSourceId === '__pick__'
-            ? 'Échange : choisis la 1ʳᵉ photo à déplacer.'
+            ? t('feed_gridHintPickFirst')
             : swapSourceId
-              ? 'Échange : choisis la 2ᵉ photo (emplacement cible).'
-              : 'Maintiens puis glisse pour déplacer. Un espace surligné indique l\'insertion, + indique l\'ajout en carrousel, et la zone "Hors grille" retire une photo du feed.'}
+              ? t('feed_gridHintPickSecond')
+              : t('feed_gridHintDefault')}
         </Text>
 
         <FeedGrid
@@ -495,26 +531,34 @@ export default function FeedDetailScreen() {
         />
 
         {swapSourceId ? (
-          <Button title="Annuler l’échange" variant="ghost" onPress={cancelSwap} />
+          <Button title={t('feed_cancelSwap')} variant="ghost" onPress={cancelSwap} />
         ) : null}
 
         <Text style={styles.insightsHint}>
-          {slots.length} publication{slots.length > 1 ? 's' : ''}
-          {carouselCount > 0 ? ` · ${carouselCount} carrousel${carouselCount > 1 ? 's' : ''}` : ''}
+          {slots.length}{' '}
+          {t('feed_publicationWord', { plural: slots.length > 1 ? 's' : '' })}
+          {carouselCount > 0
+            ? ` · ${carouselCount} ${t('feed_carouselWord', {
+                plural: carouselCount > 1 ? 's' : '',
+              })}`
+            : ''}
           {excludedCount > 0
-            ? ` · ${excludedCount} exclue${excludedCount > 1 ? 's' : ''} en fin de grille`
+            ? ` · ${t('feed_excludedTail', {
+                count: excludedCount,
+                plural: excludedCount > 1 ? 's' : '',
+              })}`
             : ''}{' '}
-          — analyse détaillée sur chaque photo.
+          {t('feed_insightsSuffix')}
         </Text>
 
         <View style={styles.captionBatchBlock}>
-          <Text style={styles.captionBatchTitle}>Légendes Instagram</Text>
-          <Text style={styles.captionBatchSubtitle}>Ton</Text>
+          <Text style={styles.captionBatchTitle}>{t('feed_captionInstagram')}</Text>
+          <Text style={styles.captionBatchSubtitle}>{t('feed_captionVoice')}</Text>
           <View style={styles.captionToneRow}>
             {CAPTION_CATEGORIES.map((c) => (
               <Button
                 key={c.id}
-                title={c.label}
+                title={getCaptionCategoryLabel(c.id, language)}
                 variant={captionCategory === c.id ? 'primary' : 'ghost'}
                 style={[
                   styles.captionOptionButton,
@@ -525,28 +569,28 @@ export default function FeedDetailScreen() {
               />
             ))}
           </View>
-          <Text style={styles.captionBatchSubtitle}>Format</Text>
+          <Text style={styles.captionBatchSubtitle}>{t('feed_captionFormat')}</Text>
           <View style={styles.captionToneRow}>
-            {CAPTION_TONES.map((t) => (
+            {CAPTION_TONES.map((toneOption) => (
               <Button
-                key={t.id}
-                title={t.label}
-                variant={captionTone === t.id ? 'primary' : 'ghost'}
+                key={toneOption.id}
+                title={getCaptionToneLabel(toneOption.id, language)}
+                variant={captionTone === toneOption.id ? 'primary' : 'ghost'}
                 style={[
                   styles.captionOptionButton,
                   isSmallScreen ? styles.captionOptionButtonSmall : styles.captionOptionButtonLarge,
                 ]}
                 textStyle={styles.captionOptionButtonText}
-                onPress={() => setCaptionTone(t.id)}
+                onPress={() => setCaptionTone(toneOption.id)}
               />
             ))}
           </View>
-          <Text style={styles.captionBatchSubtitle}>Hashtags</Text>
+          <Text style={styles.captionBatchSubtitle}>{t('feed_captionHashtags')}</Text>
           <View style={styles.captionToneRow}>
             {(['none', 'discreet', 'discovery'] as const).map((m) => (
               <Button
                 key={m}
-                title={m === 'none' ? 'Aucun' : m === 'discreet' ? 'Discrets' : 'Découverte'}
+                title={getHashtagModeLabel(m, language)}
                 variant={hashtagMode === m ? 'primary' : 'ghost'}
                 style={[
                   styles.captionOptionButton,
@@ -560,10 +604,10 @@ export default function FeedDetailScreen() {
           <Button
             title={
               batchCaptionsLoading
-                ? `Génération… ${batchCaptionProgress ?? ''}`
+                ? t('feed_generating', { progress: batchCaptionProgress ?? '' })
                 : missingCaptionSlots > 0
-                  ? `Générer les légendes manquantes (${missingCaptionSlots})`
-                  : 'Toutes les légendes sont en cache'
+                  ? t('feed_generateMissingCaptions', { count: missingCaptionSlots })
+                  : t('feed_allCaptionsCached')
             }
             variant="ghost"
             disabled={batchCaptionsLoading || missingCaptionSlots === 0}
@@ -578,22 +622,22 @@ export default function FeedDetailScreen() {
           <Button
             title={
               canAddPhotos
-                ? 'Ajouter des photos'
-                : `Limite atteinte (${PHOTO_LIMIT} photos)`
+                ? t('feed_addPhotos')
+                : t('feed_limitReached', { count: PHOTO_LIMIT })
             }
             onPress={() => router.push(`/(tabs)/feed/add-photos?id=${feed.id}`)}
             disabled={!canAddPhotos}
           />
           <Button
-            title="Planifier mes publications Instagram"
+            title={t('feed_publishPlan')}
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
-            title="Exporter"
+            title={t('feed_export')}
             variant="ghost"
             onPress={() => router.push(`/(tabs)/feed/export?id=${feed.id}`)}
           />
-          <Button title="Supprimer ce feed" variant="ghost" onPress={confirmDelete} />
+          <Button title={t('feed_deleteFeedButton')} variant="ghost" onPress={confirmDelete} />
         </View>
       </ScrollView>
 
@@ -612,9 +656,9 @@ export default function FeedDetailScreen() {
         onRequestClose={() => setSplitCarouselTargetIndex(null)}>
         <Pressable style={styles.splitOverlay} onPress={() => setSplitCarouselTargetIndex(null)}>
           <Pressable style={styles.splitCard} onPress={() => {}}>
-            <Text style={styles.splitTitle}>Scinder ce carrousel ?</Text>
-            <Text style={styles.splitBody}>Le carrousel sera séparé en publications A | B | C.</Text>
-            <Button title="Scinder le carrousel" onPress={confirmSplitCarousel} />
+            <Text style={styles.splitTitle}>{t('feed_splitTitle')}</Text>
+            <Text style={styles.splitBody}>{t('feed_splitBody')}</Text>
+            <Button title={t('feed_splitButton')} onPress={confirmSplitCarousel} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -625,12 +669,12 @@ export default function FeedDetailScreen() {
           photos={viewerPhotos}
           initialIndex={viewer.photoIndex}
           styleId={feed.styleId}
-          styleName={style?.name ?? feed.styleId}
+          styleName={styleCopy?.name ?? feed.styleId}
           artisticDirection={getArtisticDirectionForStyle(feed.styleId)}
           slotLabel={
             viewerSlot.kind === 'carousel'
-              ? `Carrousel · ${viewerSlot.photoIds.length} photos`
-              : `Publication ${viewer.slotIndex + 1}`
+              ? t('feed_slotCarousel', { count: viewerSlot.photoIds.length })
+              : t('feed_slotPublication', { index: viewer.slotIndex + 1 })
           }
           slotReason={viewerSlot.reason}
           slotIndex={viewer.slotIndex}
@@ -651,9 +695,9 @@ export default function FeedDetailScreen() {
           photos={[excludedViewerPhoto]}
           initialIndex={0}
           styleId={feed.styleId}
-          styleName={style?.name ?? feed.styleId}
+          styleName={styleCopy?.name ?? feed.styleId}
           artisticDirection={getArtisticDirectionForStyle(feed.styleId)}
-          slotLabel="Photo exclue · style appliqué"
+          slotLabel={t('feed_excludedSlot')}
           slotReason={excludedViewerPhoto.scores.reason}
           slotIndex={slots.length}
           slotKind="single"

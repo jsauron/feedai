@@ -38,10 +38,10 @@ async def create_captions(
     slot_index: str = Form(""),
     slot_kind: str = Form(""),
     force_ai: str = Form("false"),
-    _user: Optional[str] = Depends(require_api_user),
+    user_id: Optional[str] = Depends(require_api_user),
 ):
     try:
-        check_captions_rate_limit(client_ip(request))
+        check_captions_rate_limit(f"user:{user_id}" if user_id else client_ip(request))
     except RateLimitExceeded as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
 

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import type { FeedPhoto } from '@/stores/feedStore';
 
 type Props = {
@@ -13,16 +14,15 @@ type Props = {
 };
 
 export function SwapModal({ visible, sourcePhoto, candidates, onClose, onSwap }: Props) {
+  const { t } = useTranslation();
   if (!sourcePhoto) return null;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
-          <Text style={styles.title}>Échanger la position</Text>
-          <Text style={styles.sub}>
-            Choisis la photo avec laquelle permuter (position actuelle mise en évidence).
-          </Text>
+          <Text style={styles.title}>{t('feed_swapModalTitle')}</Text>
+          <Text style={styles.sub}>{t('feed_swapModalBody')}</Text>
 
           <View style={styles.previewRow}>
             <Image source={{ uri: sourcePhoto.uri }} style={styles.preview} contentFit="cover" />
@@ -41,7 +41,7 @@ export function SwapModal({ visible, sourcePhoto, candidates, onClose, onSwap }:
           </ScrollView>
 
           <Pressable onPress={onClose} style={styles.cancel}>
-            <Text style={styles.cancelText}>Annuler</Text>
+            <Text style={styles.cancelText}>{t('common_cancel')}</Text>
           </Pressable>
         </View>
       </View>

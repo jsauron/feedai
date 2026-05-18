@@ -26,6 +26,7 @@ import {
 } from '@/lib/feed-carousel-merge';
 import { getExcludedFeedPhotos } from '@/lib/feed-excluded';
 import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
+import { useTranslation } from '@/lib/language';
 import type { FeedPhoto, FeedSlot, FeedVariant } from '@/stores/feedStore';
 
 const GAP = INSTAGRAM_FEED_GAP;
@@ -96,6 +97,7 @@ export function FeedGrid({
   onDropSlotToExcluded,
   onGridInteractionChange,
 }: Props) {
+  const { t } = useTranslation();
   const { width: windowWidth } = useWindowDimensions();
   const columnWidth = feedGridColumnWidth(windowWidth, horizontalPadding, GAP, COLS);
   const cellHeight = feedGridCellHeight(columnWidth);
@@ -460,17 +462,18 @@ export function FeedGrid({
         ref={excludedSectionRef}
         style={[styles.excludedSection, excludedDropHover && styles.excludedSectionDropTarget]}
         onLayout={measureExcludedSectionInWindow}>
-          <Text style={styles.excludedTitle}>Hors grille · style appliqué</Text>
+          <Text style={styles.excludedTitle}>{t('feed_offGridApplied')}</Text>
           <Text style={styles.excludedHint}>
             {excludedPhotos.length > 0
-              ? `${excludedPhotos.length} photo${excludedPhotos.length > 1 ? 's' : ''} exclue${
-                  excludedPhotos.length > 1 ? 's' : ''
-                } — maintenir puis glisser vers la grille (carrousel ou emplacement), ou « Autoriser ».`
-              : 'Aucune photo exclue. Glisse une photo de la grille dans cette zone pour la sortir du feed.'}
+              ? t('feed_offGridCount', {
+                  count: excludedPhotos.length,
+                  plural: excludedPhotos.length > 1 ? 's' : '',
+                })
+              : t('feed_offGridEmpty')}
           </Text>
           {excludedDropHover ? (
             <View style={styles.excludedDropOverlay} pointerEvents="none">
-              <Text style={styles.excludedDropOverlayText}>Relâcher pour exclure</Text>
+              <Text style={styles.excludedDropOverlayText}>{t('feed_releaseToExclude')}</Text>
             </View>
           ) : null}
           <View style={styles.excludedGrid}>
@@ -488,6 +491,10 @@ export function FeedGrid({
                 translateY={translateY}
                 onPress={() => onExcludedPress?.(photo.id)}
                 onAuthorize={() => onAuthorizeExcluded?.(photo.id)}
+                excludedLabel={t('feed_excluded')}
+                authorizeLabel={t('feed_authorizeInFeed')}
+                detailHint={t('feed_photoDetailA11y')}
+                authorizeA11y={t('feed_authorizeA11y')}
                 onDragStart={(layout) =>
                   beginExcludedDrag(
                     photo.id,
@@ -530,6 +537,10 @@ type ExcludedCellProps = {
   translateY: SharedValue<number>;
   onPress?: () => void;
   onAuthorize?: () => void;
+  excludedLabel: string;
+  authorizeLabel: string;
+  detailHint: string;
+  authorizeA11y: string;
   onDragStart: (layout: ExcludedCellLayout) => void;
   onDragMove: (absoluteX: number, absoluteY: number) => void;
   onDragEnd: (absoluteX: number, absoluteY: number) => void;
@@ -550,6 +561,10 @@ function ExcludedFeedCell({
   translateY,
   onPress,
   onAuthorize,
+  excludedLabel,
+  authorizeLabel,
+  detailHint,
+  authorizeA11y,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -634,12 +649,12 @@ function ExcludedFeedCell({
         style={[styles.excludedImageWrap, { height: cellHeight }]}
         onPress={handleTap}
         accessibilityRole="button"
-        accessibilityLabel={`Photo exclue, score ${photo.scores.overall}`}
-        accessibilityHint="Ouvre le détail de la photo">
+        accessibilityLabel={`${excludedLabel}, score ${photo.scores.overall}`}
+        accessibilityHint={detailHint}>
         <Image source={{ uri: photo.uri }} style={styles.image} contentFit="cover" />
         <View style={styles.excludedOverlay} pointerEvents="none">
           <View style={styles.excludedStripe} />
-          <Text style={styles.excludedLabel}>Exclue</Text>
+          <Text style={styles.excludedLabel}>{excludedLabel}</Text>
           {photo.scores.reason ? (
             <Text style={styles.excludedReason} numberOfLines={2}>
               {photo.scores.reason}
@@ -657,8 +672,8 @@ function ExcludedFeedCell({
         onPress={handleAuthorize}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel="Autoriser cette photo dans le feed">
-        <Text style={styles.authorizeBtnText}>Autoriser dans le feed</Text>
+        accessibilityLabel={authorizeA11y}>
+        <Text style={styles.authorizeBtnText}>{authorizeLabel}</Text>
       </Pressable>
       </View>
       </GestureDetector>
@@ -727,6 +742,7 @@ function DraggableFeedSlotCell({
   translateY,
   panActive,
 }: CellProps) {
+  const { t } = useTranslation();
   const slotPhotos = getPhotosForSlot(photos, slot);
   const hero = slotPhotos[0];
   if (!hero) return null;
@@ -794,8 +810,8 @@ function DraggableFeedSlotCell({
   const gesture = Gesture.Exclusive(Gesture.Simultaneous(longPress, pan), tap);
 
   const a11yLabel = isCarousel
-    ? `Carrousel ${slotIndex + 1}, ${slotPhotos.length} photos`
-    : `Publication ${slotIndex + 1}`;
+    ? t('feed_slotCarousel', { count: slotPhotos.length })
+    : t('feed_slotPublication', { index: slotIndex + 1 });
   const reorderGapStyle = getReorderGapStyle(reorderHover, reorderHint);
   const reorderInsertionStyle = getReorderInsertionStyle(reorderHint);
 
@@ -807,8 +823,8 @@ function DraggableFeedSlotCell({
         accessibilityLabel={a11yLabel}
         accessibilityHint={
           dragEnabled
-            ? 'Appui court pour le détail. Maintenir pour déplacer ou fusionner en carrousel.'
-            : 'Appui pour le détail'
+            ? t('feed_shortTapDetailHint')
+            : t('feed_tapDetailHint')
         }
         onLayout={(e) => {
           const { x, y, width, height } = e.nativeEvent.layout;
@@ -841,8 +857,8 @@ function DraggableFeedSlotCell({
                 onPress={handleSplitPress}
                 hitSlop={6}
                 accessibilityRole="button"
-                accessibilityLabel={`Scinder le carrousel ${slotIndex + 1}`}>
-                <Text style={styles.splitBadgeText}>Scinder</Text>
+                accessibilityLabel={t('feed_splitCarouselA11y', { index: slotIndex + 1 })}>
+                <Text style={styles.splitBadgeText}>{t('feed_splitButton')}</Text>
               </Pressable>
             ) : null}
           </>
@@ -853,15 +869,15 @@ function DraggableFeedSlotCell({
               <Text style={styles.mergePlusText}>+</Text>
             </View>
             <Text style={styles.dropOverlayText}>
-              {isCarousel ? 'Ajouter à la fin du carrousel' : 'Créer un carrousel ici'}
+              {isCarousel ? t('feed_addToCarousel') : t('feed_createCarouselHere')}
             </Text>
           </View>
         ) : null}
         {reorderHover ? (
           <View style={styles.reorderOverlay} pointerEvents="none">
-            <Text style={styles.reorderOverlayText}>Déposer ici</Text>
+            <Text style={styles.reorderOverlayText}>{t('feed_dropHere')}</Text>
             <View style={[styles.reorderInsertionRail, reorderInsertionStyle]}>
-              <Text style={styles.reorderInsertionLabel}>Insertion</Text>
+              <Text style={styles.reorderInsertionLabel}>{t('feed_insertion')}</Text>
             </View>
           </View>
         ) : null}

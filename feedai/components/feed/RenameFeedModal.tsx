@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { normalizeFeedName } from '@/lib/feed-display-name';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   visible: boolean;
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export function RenameFeedModal({ visible, initialName, onSave, onClose }: Props) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(initialName);
 
   useEffect(() => {
@@ -35,12 +37,12 @@ export function RenameFeedModal({ visible, initialName, onSave, onClose }: Props
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <Text style={styles.title}>Renommer le feed</Text>
+          <Text style={styles.title}>{t('feed_renameModalTitle')}</Text>
           <TextInput
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
-            placeholder="Ex. Vacances Lisbonne"
+            placeholder={t('feed_renamePlaceholder')}
             placeholderTextColor={theme.text.muted}
             maxLength={48}
             autoFocus
@@ -49,8 +51,8 @@ export function RenameFeedModal({ visible, initialName, onSave, onClose }: Props
             onSubmitEditing={save}
           />
           <View style={styles.actions}>
-            <Button title="Enregistrer" onPress={save} />
-            <Button title="Annuler" variant="ghost" onPress={onClose} />
+            <Button title={t('common_save')} onPress={save} />
+            <Button title={t('common_cancel')} variant="ghost" onPress={onClose} />
           </View>
         </Pressable>
       </Pressable>

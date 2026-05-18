@@ -3,7 +3,7 @@ services:
     name: feedai-backend
     runtime: python
     rootDir: backend
-    plan: starter
+    plan: standard
     autoDeploy: true
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
@@ -35,6 +35,14 @@ services:
         value: "3600"
       - key: CAPTIONS_RATE_LIMIT_WINDOW_SEC
         value: "3600"
+      - key: ANALYZE_CONCURRENCY
+        value: "2"
+      - key: ANALYZE_QUEUE_TIMEOUT_SEC
+        value: "12"
+      - key: ANALYZE_RETURN_BASE64
+        value: "false"
+      - key: SUPABASE_GRADED_BUCKET
+        value: "feeds"
       - key: OPENAI_MAX_CALLS_PER_DAY
         value: "500"
       - key: FEEDAI_LOCAL_FIRST
@@ -42,7 +50,7 @@ services:
       - key: CAPTIONS_PREFER_AI
         value: "false"
       - key: SCORING_LOCAL_ONLY
-        value: "false"
+        value: "true"
       - key: OPENAI_REFINE_CAROUSELS
         value: "false"
       - key: OPENAI_CURATE_FEED

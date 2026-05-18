@@ -8,6 +8,7 @@ import { SCREEN_TOP_GAP } from '@/hooks/useScreenTopPadding';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { getFeatureFlags } from '@/lib/feature-flags';
+import { useTranslation } from '@/lib/language';
 import { usePhotoStore } from '@/stores/photoStore';
 
 export default function ImportScreen() {
@@ -16,6 +17,7 @@ export default function ImportScreen() {
   const isCompressing = usePhotoStore((s) => s.isCompressing);
   const clearPhotos = usePhotoStore((s) => s.clearPhotos);
   const [uploadsEnabled, setUploadsEnabled] = useState(true);
+  const { t } = useTranslation();
 
   useEffect(() => {
     let cancelled = false;
@@ -29,11 +31,11 @@ export default function ImportScreen() {
 
   const onContinue = () => {
     if (!uploadsEnabled) {
-      Alert.alert('Import désactivé', 'L’import est temporairement indisponible.');
+      Alert.alert(t('import_disabledTitle'), t('import_disabledMessage'));
       return;
     }
     if (photos.length === 0) {
-      Alert.alert('Aucune photo', 'Ajoute au moins une image avant de continuer.');
+      Alert.alert(t('import_noPhotoTitle'), t('import_noPhotoMessage'));
       return;
     }
     router.push('/(tabs)/styles');
@@ -42,12 +44,12 @@ export default function ImportScreen() {
   const onClearGrid = () => {
     if (photos.length === 0 || isCompressing) return;
     Alert.alert(
-      'Vider la grille ?',
-      'Les photos seront retirées de la sélection FeedAI Studio (elles restent dans ta galerie).',
+      t('import_clearTitle'),
+      t('import_clearMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Vider',
+          text: t('import_clearConfirm'),
           style: 'destructive',
           onPress: () => clearPhotos(),
         },
@@ -58,12 +60,12 @@ export default function ImportScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Importer</Text>
+        <Text style={styles.title}>{t('import_title')}</Text>
         <Text style={styles.sub}>
-          Choisis tes photos depuis la galerie. FeedAI Studio les prépare avant l’analyse.
+          {t('import_subtitle')}
         </Text>
         {!uploadsEnabled ? (
-          <Text style={styles.warnText}>Les imports sont temporairement désactivés.</Text>
+          <Text style={styles.warnText}>{t('import_disabledMessage')}</Text>
         ) : null}
       </View>
       <View style={styles.body}>
@@ -71,22 +73,22 @@ export default function ImportScreen() {
           <PhotoPicker />
         ) : (
           <View style={styles.disabledCard}>
-            <Text style={styles.disabledTitle}>Import indisponible</Text>
+            <Text style={styles.disabledTitle}>{t('import_disabledTitle')}</Text>
             <Text style={styles.disabledBody}>
-              L’import de photos est temporairement indisponible.
+              {t('import_disabledMessage')}
             </Text>
           </View>
         )}
       </View>
       <View style={styles.footer}>
         <Button
-          title="Vider la grille"
+          title={t('import_clearButton')}
           variant="ghost"
           onPress={onClearGrid}
           disabled={!uploadsEnabled || photos.length === 0 || isCompressing}
         />
         <Button
-          title={photos.length ? `Choisir un style (${photos.length})` : 'Choisir un style'}
+          title={photos.length ? t('import_chooseStyleCount', { count: photos.length }) : t('import_chooseStyle')}
           onPress={onContinue}
           disabled={!uploadsEnabled || photos.length === 0}
         />

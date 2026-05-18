@@ -2,14 +2,16 @@ import { Redirect, Stack } from 'expo-router';
 
 import { BrandedLoader } from '@/components/brand/BrandedLoader';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import { useUserStore } from '@/stores/userStore';
 
 export default function AuthLayout() {
+  const { t } = useTranslation();
   const session = useUserStore((s) => s.session);
   const isLoading = useUserStore((s) => s.isLoading);
 
   if (isLoading) {
-    return <BrandedLoader message="Chargement…" subMessage="Session sécurisée" />;
+    return <BrandedLoader message={t('common_loading')} subMessage={t('auth_securePreparing')} />;
   }
 
   if (session) {

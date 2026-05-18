@@ -23,10 +23,12 @@ import {
   shareSinglePhoto,
 } from '@/lib/export';
 import { getPhotosForSlot, getVariantSlots } from '@/lib/feed-utils';
+import { useTranslation } from '@/lib/language';
 import { useFeedStore } from '@/stores/feedStore';
 
 export default function ExportScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const feed = useFeedStore((s) => s.getFeed(id ?? s.currentFeedId ?? ''));
 
@@ -36,8 +38,8 @@ export default function ExportScreen() {
   if (!feed) {
     return (
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.title}>Aucun feed à exporter</Text>
-        <Button title="Retour" onPress={() => router.back()} />
+        <Text style={styles.title}>{t('export_noFeed')}</Text>
+        <Button title={t('common_back')} onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -46,8 +48,8 @@ export default function ExportScreen() {
   if (!variant) {
     return (
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.title}>Aucune variante</Text>
-        <Button title="Retour" onPress={() => router.back()} />
+        <Text style={styles.title}>{t('export_noVariant')}</Text>
+        <Button title={t('common_back')} onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -58,9 +60,9 @@ export default function ExportScreen() {
     setBusy(true);
     try {
       await action();
-      if (successMessage) Alert.alert('OK', successMessage);
+      if (successMessage) Alert.alert(t('common_ok'), successMessage);
     } catch (e) {
-      Alert.alert('Erreur', e instanceof Error ? e.message : 'Export impossible.');
+      Alert.alert(t('common_error'), e instanceof Error ? e.message : t('export_impossible'));
     } finally {
       setBusy(false);
     }
@@ -70,15 +72,17 @@ export default function ExportScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.sub}>
-          {ordered.length} photo(s) — format portrait 4:5 (1080×1350) pour Instagram · variante{' '}
-          {feed.activeVariantIndex + 1}.
+          {t('export_summary', {
+            count: ordered.length,
+            variant: feed.activeVariantIndex + 1,
+          })}
         </Text>
 
         <View style={styles.watermarkRow}>
           <View style={styles.watermarkText}>
-            <Text style={styles.watermarkLabel}>Watermark FeedAI Studio</Text>
+            <Text style={styles.watermarkLabel}>{t('export_watermarkLabel')}</Text>
             <Text style={styles.watermarkHint}>
-              Ajoute le préfixe « feedai- » aux fichiers du ZIP exporté.
+              {t('export_watermarkHint')}
             </Text>
           </View>
           <Switch
@@ -91,11 +95,11 @@ export default function ExportScreen() {
 
         <View style={styles.actions}>
           <Button
-            title="Planifier mes publications Instagram"
+            title={t('feed_publishPlan')}
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
           <Button
-            title="Exporter tout (ZIP)"
+            title={t('export_zip')}
             onPress={() =>
               void run(() =>
                 exportFeedZip(feed.photos, variant, feed.id, { includeWatermark: watermark }),
@@ -104,52 +108,54 @@ export default function ExportScreen() {
             disabled={busy}
           />
           <Button
-            title="Copier l’ordre de publication"
+            title={t('export_copyOrder')}
             variant="ghost"
             onPress={() =>
               void run(
                 () => copyPublicationOrder(feed.photos, variant),
-                'Ordre copié dans le presse-papiers.',
+                t('export_orderCopied'),
               )
             }
             disabled={busy}
           />
           <Button
-            title="Enregistrer toutes dans la galerie"
+            title={t('export_saveAll')}
             variant="ghost"
             onPress={() =>
               void run(
                 () => saveAllToLibrary(feed.photos, variant),
-                `${ordered.length} photo(s) enregistrée(s).`,
+                t('export_savedAll', { count: ordered.length }),
               )
             }
             disabled={busy}
           />
         </View>
 
-        <Text style={styles.section}>Photos individuelles</Text>
+        <Text style={styles.section}>{t('export_individualPhotos')}</Text>
         <View style={styles.photoList}>
           {ordered.map((photo, index) => (
             <View key={photo.id} style={styles.photoRow}>
               <Image source={{ uri: photo.uri }} style={styles.thumb} contentFit="cover" />
               <View style={styles.photoMeta}>
-                <Text style={styles.photoTitle}>Photo {index + 1}</Text>
-                <Text style={styles.photoScore}>Score {photo.scores.overall}</Text>
+                <Text style={styles.photoTitle}>{t('export_photoTitle', { index: index + 1 })}</Text>
+                <Text style={styles.photoScore}>
+                  {t('export_score', { score: photo.scores.overall })}
+                </Text>
               </View>
               <View style={styles.photoActions}>
                 <Pressable
                   style={styles.photoAction}
                   onPress={() => void run(() => shareSinglePhoto(photo, index))}
                   disabled={busy}>
-                  <Text style={styles.link}>Ouvrir dans Instagram</Text>
+                  <Text style={styles.link}>{t('export_openInstagram')}</Text>
                 </Pressable>
                 <Pressable
                   style={styles.photoAction}
                   onPress={() =>
-                    void run(() => savePhotoToLibrary(photo), 'Photo enregistrée.')
+                    void run(() => savePhotoToLibrary(photo), t('export_photoSaved'))
                   }
                   disabled={busy}>
-                  <Text style={styles.link}>Galerie</Text>
+                  <Text style={styles.link}>{t('export_gallery')}</Text>
                 </Pressable>
               </View>
             </View>

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 
 import { HeaderBackButton } from '@/components/navigation/HeaderBackButton';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 const headerOptions = {
   headerShown: true,
@@ -16,12 +17,14 @@ const headerOptions = {
 } as const;
 
 export default function FeedStackLayout() {
+  const { t } = useTranslation();
+
   return (
     <Stack screenOptions={headerOptions}>
-      <Stack.Screen name="[id]" options={{ title: 'Ton feed' }} />
-      <Stack.Screen name="add-photos" options={{ title: 'Ajouter des photos' }} />
-      <Stack.Screen name="export" options={{ title: 'Exporter' }} />
-      <Stack.Screen name="publish" options={{ title: 'Publication Instagram' }} />
+      <Stack.Screen name="[id]" options={{ title: t('home_stepFeed') }} />
+      <Stack.Screen name="add-photos" options={{ title: t('feed_addPhotos') }} />
+      <Stack.Screen name="export" options={{ title: t('feed_export') }} />
+      <Stack.Screen name="publish" options={{ title: t('feed_publishPlan') }} />
     </Stack>
   );
 }

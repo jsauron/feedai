@@ -38,6 +38,7 @@ import {
   needsAutopilotRefresh,
 } from '@/lib/publish-autopilot';
 import { getFeatureFlags } from '@/lib/feature-flags';
+import { useTranslation } from '@/lib/language';
 import { syncPublishPlanHeroes } from '@/lib/publish-plan-cleanup';
 import {
   formatScheduleFr,
@@ -57,12 +58,33 @@ import { emptyPhotoSchedule, emptyPlan, usePublishStore } from '@/stores/publish
 import type { FeedSlot } from '@/stores/feedStore';
 import { useFeedStore } from '@/stores/feedStore';
 
-const GUIDE_STEPS = [
-  'FeedAI Studio génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
-  '« Ouvrir dans Instagram » copie la légende puis ouvre la feuille de partage.',
-  'Coche chaque publication une fois qu’elle est en ligne.',
-  `Rappels optionnels : ${REMINDER_HOURS_BEFORE_PUBLICATION} h avant + à l’heure exacte quand le toggle est activé.`,
-];
+function getCadencePlanCopy(plan: (typeof CADENCE_PLANS)[number], language: 'fr' | 'en') {
+  if (language === 'fr') return plan;
+  const copies: Record<
+    CadencePlanId,
+    Pick<typeof plan, 'label' | 'tagline' | 'postsPerWeek' | 'minGapLabel'>
+  > = {
+    editorial_slow: {
+      label: 'Slow editorial',
+      tagline: 'Premium pace — do not overload the feed',
+      postsPerWeek: '2–3 / week',
+      minGapLabel: '72 h minimum between posts',
+    },
+    balanced: {
+      label: 'Balanced',
+      tagline: 'Regular without spam — recommended',
+      postsPerWeek: '3–4 / week',
+      minGapLabel: '48 h minimum between posts',
+    },
+    launch: {
+      label: 'Launch',
+      tagline: 'Denser — 2–3 weeks max',
+      postsPerWeek: '5 / week max',
+      minGapLabel: '24 h minimum · never 2 same day',
+    },
+  };
+  return { ...plan, ...copies[plan.id] };
+}
 
 function minPublicationDate(): Date {
   return new Date(
@@ -80,6 +102,7 @@ type PublicationRow = {
 
 export default function PublishGuideScreen() {
   const router = useRouter();
+  const { language, t } = useTranslation();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const feed = useFeedStore((s) => s.getFeed(id ?? s.currentFeedId ?? ''));
 
@@ -172,7 +195,19 @@ export default function PublishGuideScreen() {
     ).length;
   }, [publications, plan]);
 
-  const planMeta = CADENCE_PLANS.find((p) => p.id === selectedPlan) ?? CADENCE_PLANS[1];
+  const planMeta = getCadencePlanCopy(
+    CADENCE_PLANS.find((p) => p.id === selectedPlan) ?? CADENCE_PLANS[1],
+    language,
+  );
+  const guideSteps = useMemo(
+    () => [
+      t('publish_guide1'),
+      t('publish_guide2'),
+      t('publish_guide3'),
+      t('publish_guide4', { hours: REMINDER_HOURS_BEFORE_PUBLICATION }),
+    ],
+    [t],
+  );
 
   const refreshNotificationPermission = useCallback(async () => {
     setNotificationPerm(await getNotificationPermissionState());
@@ -220,13 +255,13 @@ export default function PublishGuideScreen() {
     setBusy(true);
     try {
       await action();
-      if (success) Alert.alert('OK', success);
+      if (success) Alert.alert(t('common_ok'), success);
     } catch (e) {
-      Alert.alert('Erreur', e instanceof Error ? e.message : 'Action impossible.');
+      Alert.alert(t('common_error'), e instanceof Error ? e.message : t('publish_actionImpossible'));
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [t]);
 
   const runAutopilot = useCallback(
     async (opts?: { silent?: boolean; force?: boolean }) => {
@@ -264,11 +299,16 @@ export default function PublishGuideScreen() {
         if (!opts?.silent && result.scheduledCount > 0) {
           const manualNote =
             result.skippedManual > 0
-              ? ` · ${result.skippedManual} créneau(x) personnalisé(s) conservé(s)`
+              ? t('publish_manualNote', { count: result.skippedManual })
               : '';
           Alert.alert(
-            'Calendrier optimisé',
-            `${result.scheduledCount} publication(s) planifiée(s) · ${planMeta.label} · ${getInsightsAudienceLabel(insightsAudienceCountry)}${manualNote}`,
+            t('publish_optimizedTitle'),
+            t('publish_optimizedBody', {
+              count: result.scheduledCount,
+              plan: planMeta.label,
+              audience: getInsightsAudienceLabel(insightsAudienceCountry),
+              manualNote,
+            }),
           );
         }
       } catch (e) {
@@ -292,6 +332,7 @@ export default function PublishGuideScreen() {
       planMeta.label,
       setSchedule,
       setFeedCadenceMeta,
+      t,
     ],
   );
 
@@ -327,9 +368,9 @@ export default function PublishGuideScreen() {
     setSelectedPlan(planId);
     if (planId === 'launch') {
       Alert.alert(
-        'Plan Lancement',
-        'Rythme dense (jusqu’à 5 posts / semaine). Le calendrier sera recalculé automatiquement.',
-        [{ text: 'OK', onPress: () => scheduleAutopilotDebounced(200) }],
+        t('publish_launchTitle'),
+        t('publish_launchBody'),
+        [{ text: t('common_ok'), onPress: () => scheduleAutopilotDebounced(200) }],
       );
       return;
     }
@@ -366,8 +407,8 @@ export default function PublishGuideScreen() {
   if (!feed || !variant) {
     return (
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.title}>Aucun feed</Text>
-        <Button title="Retour" onPress={() => router.back()} />
+        <Text style={styles.title}>{t('publish_noFeed')}</Text>
+        <Button title={t('common_back')} onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
@@ -381,7 +422,7 @@ export default function PublishGuideScreen() {
       : new Date(Date.now() + 3 * 3600_000);
   const previewReminderAt = getReminderDate(previewPublicationAt, REMINDER_HOURS_BEFORE_PUBLICATION);
   const previewIndex = (nextPub?.slotIndex ?? 0) + 1;
-  const previewKind = nextPub?.isCarousel ? 'carrousel' : 'photo';
+  const previewKind = nextPub?.isCarousel ? t('publish_carouselKind') : t('publish_photoKind');
 
   const onTogglePosted = async (heroId: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -453,7 +494,7 @@ export default function PublishGuideScreen() {
   const onToggleReminders = async (enabled: boolean) => {
     if (!feed) return;
     if (!notificationsFeatureEnabled) {
-      Alert.alert('Rappels indisponibles', 'Les notifications sont temporairement désactivées.');
+      Alert.alert(t('publish_notificationsUnavailableTitle'), t('publish_notificationsUnavailableBody'));
       return;
     }
     void Haptics.selectionAsync();
@@ -465,12 +506,12 @@ export default function PublishGuideScreen() {
       } else if (!before.granted) {
         await new Promise<void>((resolve) => {
           Alert.alert(
-            'Activer les notifications',
-            'Les notifications sont bloquées au niveau système. Ouvrir Réglages ?',
+            t('publish_remindersTitle'),
+            t('publish_notificationsBlockedSettings'),
             [
-              { text: 'Annuler', style: 'cancel', onPress: () => resolve() },
+              { text: t('common_cancel'), style: 'cancel', onPress: () => resolve() },
               {
-                text: 'Ouvrir Réglages',
+                text: t('publish_openSettings'),
                 onPress: () => {
                   void openNotificationSettings();
                   resolve();
@@ -516,7 +557,7 @@ export default function PublishGuideScreen() {
         notifWarning =
           e instanceof Error
             ? `\n\nNotifications : ${e.message}`
-            : '\n\nNotifications non planifiées — autorise-les dans Réglages.';
+            : `\n\n${t('publish_notificationsNotScheduled')}`;
       }
     }
 
@@ -528,11 +569,26 @@ export default function PublishGuideScreen() {
 
     const reminderAt = getReminderDate(publicationAt, REMINDER_HOURS_BEFORE_PUBLICATION);
     const pushSummary = remindersEnabled
-      ? `${ids.reminderNotificationId ? `Push 1 h avant : ${formatScheduleFr(reminderAt)}` : 'Push 1 h avant : non planifié'}\nPush à l’heure : ${ids.publicationNotificationId ? formatScheduleFr(publicationAt) : 'non planifié'}`
-      : 'Rappels push : désactivés via le toggle.';
+      ? `${
+          ids.reminderNotificationId
+            ? t('publish_pushBefore', {
+                hours: REMINDER_HOURS_BEFORE_PUBLICATION,
+                time: formatScheduleFr(reminderAt),
+              })
+            : t('publish_pushBeforeUnscheduled', {
+                hours: REMINDER_HOURS_BEFORE_PUBLICATION,
+              })
+        }\n${
+          ids.publicationNotificationId
+            ? t('publish_pushAtTime', { time: formatScheduleFr(publicationAt) })
+            : t('publish_pushAtTimeUnscheduled')
+        }`
+      : t('publish_pushDisabled');
     Alert.alert(
-      'Créneau personnalisé',
-      `Publication : ${formatScheduleFr(publicationAt)}\n${pushSummary}\n\nCe créneau ne sera plus modifié par le recalcul auto.${notifWarning}`,
+      t('publish_customSlotTitle'),
+      `${t('publish_publicationAt', {
+        time: formatScheduleFr(publicationAt),
+      })}\n${pushSummary}\n\n${t('publish_slotNotAutoModified')}${notifWarning}`,
     );
     setShowPicker(false);
     setPickerHeroId(null);
@@ -571,16 +627,15 @@ export default function PublishGuideScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.sub}>
-          FeedAI Studio planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque
-          créneau à tout moment.
+          {t('publish_intro')}
         </Text>
 
         <View style={styles.reminderCard}>
           <View style={styles.reminderRow}>
             <View style={styles.reminderTextBlock}>
-              <Text style={styles.reminderTitle}>Rappels de publication</Text>
+              <Text style={styles.reminderTitle}>{t('publish_remindersTitle')}</Text>
               <Text style={styles.reminderHint}>
-                Active ou coupe les notifications locales (1 h avant + à l’heure exacte) pour ce feed.
+                {t('publish_remindersHint')}
               </Text>
             </View>
             <Switch
@@ -594,24 +649,28 @@ export default function PublishGuideScreen() {
 
           <View style={[styles.previewCard, !remindersEnabled && styles.previewCardMuted]}>
             <Text style={styles.previewLabel}>
-              Aperçu notification {remindersEnabled ? '' : '(désactivée)'}
+              {t('publish_previewLabel', {
+                state: remindersEnabled ? '' : t('publish_disabledState'),
+              })}
             </Text>
             <View style={styles.previewBubble}>
               <Text style={styles.previewNotifTitle}>
-                FeedAI Studio - Publication {previewIndex} ({previewKind}) dans 1 h
+                {t('publish_previewInHour', { index: previewIndex, kind: previewKind })}
               </Text>
               <Text style={styles.previewNotifBody}>
-                Prévu à {formatScheduleFr(previewPublicationAt)}. Prépare ta légende et tes visuels.
+                {t('publish_previewScheduled', { time: formatScheduleFr(previewPublicationAt) })}
               </Text>
               <Text style={styles.previewNotifMeta}>{formatScheduleFr(previewReminderAt)}</Text>
             </View>
             <View style={styles.previewBubble}>
               <Text style={styles.previewNotifTitle}>
-                FeedAI Studio - C&apos;est l&apos;heure - publication {previewIndex}
+                {t('publish_previewNow', { index: previewIndex })}
               </Text>
               <Text style={styles.previewNotifBody}>
-                {nextPub?.isCarousel ? 'Carrousel' : 'Photo'} - publie maintenant sur Instagram (
-                {formatScheduleFr(previewPublicationAt)}).
+                {t('publish_previewNowBody', {
+                  kind: nextPub?.isCarousel ? t('publish_carouselKind') : t('publish_photoKind'),
+                  time: formatScheduleFr(previewPublicationAt),
+                })}
               </Text>
               <Text style={styles.previewNotifMeta}>{formatScheduleFr(previewPublicationAt)}</Text>
             </View>
@@ -622,77 +681,82 @@ export default function PublishGuideScreen() {
           <Pressable
             style={styles.warnCard}
             onPress={() => void runAction(requestNotifications)}>
-            <Text style={styles.warnTitle}>Notifications désactivées</Text>
+            <Text style={styles.warnTitle}>{t('publish_notificationsDisabled')}</Text>
             <Text style={styles.warnBody}>
               {getNotificationBlockedMessage(notificationPerm)}
             </Text>
             <Text style={styles.warnCta}>
               {notificationPerm.canAskAgain
-                ? 'Appuyer pour autoriser'
-                : 'Ouvrir les Réglages système'}
+                ? t('publish_tapAuthorize')
+                : t('publish_openSystemSettings')}
             </Text>
           </Pressable>
         ) : null}
         {!notificationsFeatureEnabled ? (
           <View style={styles.warnCard}>
-            <Text style={styles.warnTitle}>Notifications désactivées</Text>
-            <Text style={styles.warnBody}>
-              Les rappels de publication sont temporairement indisponibles.
-            </Text>
+            <Text style={styles.warnTitle}>{t('publish_notificationsDisabled')}</Text>
+            <Text style={styles.warnBody}>{t('publish_remindersUnavailable')}</Text>
           </View>
         ) : null}
 
         <View style={styles.autoCard}>
           <Text style={styles.autoTitle}>
             {autoStatus === 'running'
-              ? 'Optimisation du calendrier…'
+              ? t('publish_autoRunning')
               : autoStatus === 'error'
-                ? 'Calendrier auto — échec'
-                : 'Calendrier automatique'}
+                ? t('publish_autoError')
+                : t('publish_autoTitle')}
           </Text>
           <Text style={styles.autoBody}>
             {autoStatus === 'running'
-              ? 'Calcul des meilleurs créneaux (plan, audience, Insights)…'
+              ? t('publish_autoRunningBody')
               : autoStatus === 'error'
-                ? 'Le recalcul automatique a échoué. Utilise « Recalculer le calendrier » ci-dessous.'
+                ? t('publish_autoErrorBody')
                 : plan.autoScheduledAt
-                  ? `Dernière optimisation : ${formatScheduleFr(new Date(plan.autoScheduledAt))} · ${planMeta.label} · ${getInsightsAudienceLabel(insightsAudienceCountry)}`
-                  : `Plan ${planMeta.label} · audience ${getInsightsAudienceLabel(insightsAudienceCountry)}`}
+                  ? t('publish_lastOptimization', {
+                      time: formatScheduleFr(new Date(plan.autoScheduledAt)),
+                      plan: planMeta.label,
+                      audience: getInsightsAudienceLabel(insightsAudienceCountry),
+                    })
+                  : t('publish_planAudience', {
+                      plan: planMeta.label,
+                      audience: getInsightsAudienceLabel(insightsAudienceCountry),
+                    })}
           </Text>
           {manualOverrideCount > 0 ? (
             <Text style={styles.autoMuted}>
-              {manualOverrideCount} créneau(x) personnalisé(s) — non modifiés par l’auto
+              {t('publish_manualMuted', { count: manualOverrideCount })}
             </Text>
           ) : null}
         </View>
 
         <View style={styles.progressCard}>
-          <Text style={styles.progressLabel}>Progression</Text>
+          <Text style={styles.progressLabel}>{t('publish_progress')}</Text>
           <Text style={styles.progressValue}>
-            {postedCount} / {publications.length} publication(s)
+            {t('publish_publicationCount', { done: postedCount, total: publications.length })}
           </Text>
         </View>
 
-        <Text style={styles.section}>Rythme de publication</Text>
-        <Text style={styles.sectionHint}>
-          Le calendrier se met à jour tout seul quand tu changes de plan ou d’heures Insights. Les
-          créneaux que tu modifies restent inchangés.
-        </Text>
+        <Text style={styles.section}>{t('publish_cadenceTitle')}</Text>
+        <Text style={styles.sectionHint}>{t('publish_cadenceHint')}</Text>
 
         <View style={styles.planGrid}>
           {CADENCE_PLANS.map((p) => {
+            const copy = getCadencePlanCopy(p, language);
             const active = p.id === selectedPlan;
             return (
               <Pressable
                 key={p.id}
                 onPress={() => onSelectPlan(p.id)}
                 style={[styles.planCard, active && styles.planCardActive]}>
-                <Text style={[styles.planLabel, active && styles.planLabelActive]}>{p.label}</Text>
-                <Text style={styles.planTagline}>{p.tagline}</Text>
-                <Text style={styles.planMeta}>{p.postsPerWeek}</Text>
-                <Text style={styles.planMeta}>{p.minGapLabel}</Text>
+                <Text style={[styles.planLabel, active && styles.planLabelActive]}>
+                  {copy.label}
+                </Text>
+                <Text style={styles.planTagline}>{copy.tagline}</Text>
+                <Text style={styles.planMeta}>{copy.postsPerWeek}</Text>
+                <Text style={styles.planMeta}>{copy.minGapLabel}</Text>
                 {p.id === DEFAULT_CADENCE_PLAN ? (
-                  <Text style={styles.planBadge}>Recommandé</Text>
+                  <Text style={styles.planBadge}>{t('publish_recommended')}</Text>
                 ) : null}
               </Pressable>
             );
@@ -700,7 +764,10 @@ export default function PublishGuideScreen() {
         </View>
 
         <Text style={styles.estimate}>
-          ~{estimateWeeks} sem. pour {pendingCount || publications.length} publication(s) restante(s)
+          {t('publish_estimate', {
+            weeks: estimateWeeks,
+            count: pendingCount || publications.length,
+          })}
         </Text>
 
         <InsightsHoursEditor
@@ -713,7 +780,7 @@ export default function PublishGuideScreen() {
         />
 
         <Button
-          title="Recalculer tout le calendrier"
+          title={t('publish_recalculate')}
           variant="ghost"
           disabled={busy || pendingCount === 0 || autoStatus === 'running'}
           onPress={() => void runAction(() => runAutopilot({ silent: false, force: true }))}
@@ -723,24 +790,27 @@ export default function PublishGuideScreen() {
           <Button
             title={
               nextPub.isCarousel
-                ? `Ouvrir le carrousel ${nextPub.slotIndex + 1} dans Instagram (${nextPub.photoCount} photos)`
-                : `Ouvrir la publication ${nextPub.slotIndex + 1} dans Instagram`
+                ? t('publish_openCarousel', {
+                    index: nextPub.slotIndex + 1,
+                    count: nextPub.photoCount,
+                  })
+                : t('publish_openPublication', { index: nextPub.slotIndex + 1 })
             }
             disabled={busy || !publishingFeatureEnabled}
             onPress={() => void runAction(() => onSharePublication(nextPub))}
           />
         ) : (
-          <Text style={styles.done}>Toutes les publications sont cochées — bravo.</Text>
+          <Text style={styles.done}>{t('publish_allDone')}</Text>
         )}
 
-        <Text style={styles.section}>Comment faire</Text>
-        {GUIDE_STEPS.map((step, i) => (
+        <Text style={styles.section}>{t('publish_howTo')}</Text>
+        {guideSteps.map((step, i) => (
           <Text key={step} style={styles.guideStep}>
             {i + 1}. {step}
           </Text>
         ))}
 
-        <Text style={styles.section}>Calendrier publications</Text>
+        <Text style={styles.section}>{t('publish_calendarTitle')}</Text>
         <View style={styles.list}>
           {publications.map((row) => {
             const posted = plan.postedPhotoIds.includes(row.heroId);
@@ -774,35 +844,42 @@ export default function PublishGuideScreen() {
                 <View style={styles.meta}>
                   <View style={styles.rowTitleLine}>
                     <Text style={styles.rowTitle}>
-                      {row.isCarousel ? `Carrousel ${row.slotIndex + 1}` : `Publication ${row.slotIndex + 1}`}
+                      {row.isCarousel
+                        ? t('publish_rowTitleCarousel', { index: row.slotIndex + 1 })
+                        : t('publish_rowTitlePublication', { index: row.slotIndex + 1 })}
                     </Text>
                     {isManual ? (
-                      <Text style={styles.manualBadge}>Perso</Text>
+                      <Text style={styles.manualBadge}>{t('publish_manualBadge')}</Text>
                     ) : publicationAt ? (
                       <Text style={styles.autoBadge}>Auto</Text>
                     ) : null}
                   </View>
                   <Text style={styles.rowSub}>
                     {row.isCarousel ? `${row.photoCount} photos · ` : ''}
-                    {posted ? 'Publiée sur Instagram' : 'À publier'}
+                    {posted ? t('publish_posted') : t('publish_toPublish')}
                   </Text>
                   {publicationAt ? (
                     <>
-                      <Text style={styles.schedule}>Publication : {formatScheduleFr(publicationAt)}</Text>
+                      <Text style={styles.schedule}>
+                        {t('publish_publicationAt', { time: formatScheduleFr(publicationAt) })}
+                      </Text>
                       {reminderAt && schedule?.reminderNotificationId ? (
                         <Text style={styles.scheduleMuted}>
-                          Push {REMINDER_HOURS_BEFORE_PUBLICATION} h avant : {formatScheduleFr(reminderAt)}
+                          {t('publish_pushBefore', {
+                            hours: REMINDER_HOURS_BEFORE_PUBLICATION,
+                            time: formatScheduleFr(reminderAt),
+                          })}
                         </Text>
                       ) : null}
                       {schedule?.publicationNotificationId ? (
                         <Text style={styles.scheduleMuted}>
-                          Push à l’heure : {formatScheduleFr(publicationAt)}
+                          {t('publish_pushAtTime', { time: formatScheduleFr(publicationAt) })}
                         </Text>
                       ) : null}
                     </>
                   ) : (
                     <Text style={styles.scheduleMuted}>
-                      {posted ? 'Publiée' : 'Planifiée'}
+                      {posted ? t('publish_postedShort') : t('publish_scheduledShort')}
                     </Text>
                   )}
                 </View>
@@ -820,8 +897,8 @@ export default function PublishGuideScreen() {
                     disabled={busy}
                     onPress={() => openScheduler(row)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Modifier l’horaire de publication ${row.slotIndex + 1}`}>
-                    <Text style={styles.link}>Modifier</Text>
+                    accessibilityLabel={t('publish_editA11y', { index: row.slotIndex + 1 })}>
+                    <Text style={styles.link}>{t('publish_edit')}</Text>
                   </Pressable>
                   ) : null}
                   {isManual && !posted ? (
@@ -841,8 +918,7 @@ export default function PublishGuideScreen() {
         {showPicker && Platform.OS === 'ios' ? (
           <View style={styles.pickerSheet}>
             <Text style={styles.pickerHint}>
-              Ajuste l’heure de publication — ce créneau sera marqué comme personnalisé (hors recalcul
-              auto).
+              {t('publish_pickerHint')}
             </Text>
             <DateTimePicker
               value={pickerDate}
@@ -853,11 +929,11 @@ export default function PublishGuideScreen() {
               display="spinner"
             />
             <Button
-              title="Enregistrer ce créneau"
+              title={t('publish_saveSlot')}
               disabled={busy}
               onPress={() => void runAction(() => confirmSchedule(pickerDate))}
             />
-            <Button title="Annuler" variant="ghost" onPress={() => setShowPicker(false)} />
+            <Button title={t('common_cancel')} variant="ghost" onPress={() => setShowPicker(false)} />
           </View>
         ) : null}
       </ScrollView>

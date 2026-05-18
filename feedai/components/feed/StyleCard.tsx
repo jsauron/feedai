@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { VisualStyle } from '@/constants/styles';
 import { radii, shadowAccent, theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
+import { getLocalizedStyleCopy } from '@/lib/style-copy';
 
 type Props = {
   style: VisualStyle;
@@ -10,21 +12,10 @@ type Props = {
   onPress: () => void;
 };
 
-const STYLE_SIGNALS: Record<string, string[]> = {
-  natural_editorial: ['Fidèle', 'Léger', 'Magazine'],
-  soft_luxury: ['Crème', 'Doux', 'Grain fin'],
-  summer_europe: ['Chaud', 'Solaire', 'Vif'],
-  sport_minimal: ['Net', 'Contrasté', 'Énergie'],
-  cinematic: ['Teal', 'Ombres', 'Cinéma'],
-  retro_instant: ['Chaud', 'Fade', 'Grain'],
-  minimal_parisian: ['Beige', 'Mix N&B rare', 'Minimal'],
-  editorial_bw: ['Édito', 'Mix N&B rare', 'Contraste'],
-  moody: ['Sombre', 'Froid', 'Dramatique'],
-};
-
 export function StyleCard({ style, selected, recommended = false, onPress }: Props) {
-  const signals = STYLE_SIGNALS[style.id] ?? [];
-  const signalLine = signals.join(' · ');
+  const { language, t } = useTranslation();
+  const copy = getLocalizedStyleCopy(style, language);
+  const signalLine = copy.signals.join(' · ');
 
   return (
     <Pressable
@@ -34,16 +25,16 @@ export function StyleCard({ style, selected, recommended = false, onPress }: Pro
         <Text style={styles.emoji}>{style.emoji}</Text>
       </View>
       <View style={styles.textWrap}>
-        <Text style={styles.name}>{style.name}</Text>
+        <Text style={styles.name}>{copy.name}</Text>
         <Text style={styles.description} numberOfLines={3}>
-          {style.description}
+          {copy.description}
         </Text>
         {signalLine ? <Text style={styles.signalsText}>{signalLine}</Text> : null}
       </View>
       <View style={styles.rightMeta}>
         {recommended ? (
           <View style={styles.recommendedBadge}>
-            <Text style={styles.recommendedText}>Recommandé</Text>
+            <Text style={styles.recommendedText}>{t('publish_recommended')}</Text>
           </View>
         ) : null}
         {selected && <Text style={styles.check}>✓</Text>}

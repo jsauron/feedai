@@ -7,31 +7,33 @@ import { FeedGrid } from '@/components/feed/FeedGrid';
 import { Button } from '@/components/ui/Button';
 import { useScreenTopPadding } from '@/hooks/useScreenTopPadding';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import { useFeedStore } from '@/stores/feedStore';
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const topPadding = useScreenTopPadding();
+  const { t } = useTranslation();
   const currentFeedId = useFeedStore((s) => s.currentFeedId);
   const feed = useFeedStore((s) => (currentFeedId ? s.getFeed(currentFeedId) : undefined));
   const variant = feed?.variants[feed.activeVariantIndex];
 
   const steps = useMemo(
     () => [
-      { n: 1, label: 'Importer', tab: '/(tabs)/import' as const },
+      { n: 1, label: t('home_stepImport'), tab: '/(tabs)/import' as const },
       {
         n: 2,
-        label: 'Style',
+        label: t('home_stepStyle'),
         tab: feed ? (`/(tabs)/styles?feedId=${feed.id}` as const) : ('/(tabs)/styles' as const),
       },
       {
         n: 3,
-        label: 'Feed',
+        label: t('home_stepFeed'),
         tab: feed ? (`/(tabs)/feed/${feed.id}` as const) : null,
       },
     ],
-    [feed?.id],
+    [feed?.id, t],
   );
 
   const tabBarClearance = 56 + Math.max(insets.bottom, 8);
@@ -53,8 +55,8 @@ export default function HomeScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
-        <Text style={styles.kicker}>FeedAI Studio</Text>
-        <Text style={styles.title}>Ton feed, en harmonie</Text>
+        <Text style={styles.kicker}>{t('home_kicker')}</Text>
+        <Text style={styles.title}>{t('home_title')}</Text>
 
         <View style={styles.steps}>
           {steps.map((step) => (
@@ -72,39 +74,38 @@ export default function HomeScreen() {
         {feed && variant ? (
           <View style={styles.feedBlock}>
             <Text style={styles.body}>
-              Ton dernier feed est prêt. Ouvre-le pour éditer l’ordre, créer des carrousels et préparer la publication.
+              {t('home_lastFeedReady')}
             </Text>
             <View style={styles.feedPreviewWrap}>
               <FeedGrid photos={feed.photos} variant={variant} scoreDisplay="hidden" onSlotPress={openFeed} />
               <View style={styles.feedOverlay} pointerEvents="box-none">
-                <Button title="Ouvrir ce feed" style={styles.feedOverlayButton} onPress={openFeed} />
+                <Button title={t('home_openFeed')} style={styles.feedOverlayButton} onPress={openFeed} />
               </View>
             </View>
           </View>
         ) : (
           <Text style={styles.body}>
-            Importe des photos, choisis un style, puis lance l’analyse IA. Utilise les onglets Importer et Styles
-            en bas de l’écran.
+            {t('home_empty')}
           </Text>
         )}
 
         {feed ? (
           <View style={styles.ctaRow}>
             <Button
-              title="Ré-appliquer un style"
+              title={t('home_reapplyStyle')}
               variant="ghost"
               style={styles.ctaSecondary}
               onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}
             />
             <Button
-              title="Nouveau feed"
+              title={t('home_newFeed')}
               style={styles.cta}
               onPress={() => router.push('/(tabs)/import')}
             />
           </View>
         ) : (
           <Button
-            title="Commencer"
+            title={t('home_start')}
             style={styles.cta}
             onPress={() => router.push('/(tabs)/import')}
           />

@@ -14,24 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedAILogo } from '@/components/brand/FeedAILogo';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import { setOnboardingComplete } from '@/lib/onboarding';
 
 const { width: WINDOW_WIDTH } = Dimensions.get('window');
-
-const SLIDES = [
-  {
-    title: 'Un feed harmonieux',
-    body: 'Transforme une galerie désorganisée en grille Instagram cohérente, premium et lisible en un geste.',
-  },
-  {
-    title: 'IA, sans dénaturer',
-    body: 'Sélection intelligente des meilleures photos et color grading — uniquement lumière, couleurs et ambiance.',
-  },
-  {
-    title: 'Ton feed prêt en quelques minutes',
-    body: 'Importe jusqu’à 50 photos, choisis un style parmi 9 presets, ajuste et exporte en haute résolution.',
-  },
-];
 
 function Dot({ index, scrollX }: { index: number; scrollX: SharedValue<number> }) {
   const style = useAnimatedStyle(() => {
@@ -55,9 +41,15 @@ function Dot({ index, scrollX }: { index: number; scrollX: SharedValue<number> }
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const scrollX = useSharedValue(0);
   const [index, setIndex] = useState(0);
   const listRef = useRef<Animated.ScrollView>(null);
+  const slides = [
+    { title: t('welcome_slide1Title'), body: t('welcome_slide1Body') },
+    { title: t('welcome_slide2Title'), body: t('welcome_slide2Body') },
+    { title: t('welcome_slide3Title'), body: t('welcome_slide3Body') },
+  ];
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -66,7 +58,7 @@ export default function WelcomeScreen() {
   });
 
   const goNext = () => {
-    if (index < SLIDES.length - 1) {
+    if (index < slides.length - 1) {
       const next = index + 1;
       listRef.current?.scrollTo({ x: next * WINDOW_WIDTH, animated: true });
       setIndex(next);
@@ -85,13 +77,13 @@ export default function WelcomeScreen() {
       <View style={styles.topBar}>
         <View style={styles.topBarSpacer} />
         <Pressable onPress={() => void finish()} hitSlop={12}>
-          <Text style={styles.skip}>Passer</Text>
+          <Text style={styles.skip}>{t('common_skip')}</Text>
         </Pressable>
       </View>
 
       <View style={styles.landingHero}>
         <FeedAILogo variant="grid" size="landing" />
-        <Text style={styles.heroTagline}>Ton feed Instagram, stylisé</Text>
+        <Text style={styles.heroTagline}>{t('welcome_tagline')}</Text>
       </View>
 
       <Animated.ScrollView
@@ -106,7 +98,7 @@ export default function WelcomeScreen() {
           const i = Math.round(e.nativeEvent.contentOffset.x / WINDOW_WIDTH);
           setIndex(i);
         }}>
-        {SLIDES.map((slide) => (
+        {slides.map((slide) => (
           <View key={slide.title} style={[styles.slide, { width: WINDOW_WIDTH }]}>
             <Text style={styles.title}>{slide.title}</Text>
             <Text style={styles.body}>{slide.body}</Text>
@@ -116,21 +108,24 @@ export default function WelcomeScreen() {
 
       <View style={styles.footer}>
         <View style={styles.dots}>
-          {SLIDES.map((_, i) => (
+          {slides.map((_, i) => (
             <Dot key={i} index={i} scrollX={scrollX} />
           ))}
         </View>
-        <Button title={index === SLIDES.length - 1 ? 'Créer mon compte' : 'Suivant'} onPress={goNext} />
+        <Button
+          title={index === slides.length - 1 ? t('welcome_createAccount') : t('welcome_next')}
+          onPress={goNext}
+        />
         <View style={styles.legalLinks}>
           <Pressable onPress={() => router.push('/terms' as never)}>
-            <Text style={styles.legalText}>Conditions</Text>
+            <Text style={styles.legalText}>{t('auth_termsShort')}</Text>
           </Pressable>
           <Pressable onPress={() => router.push('/privacy' as never)}>
-            <Text style={styles.legalText}>Privacy Policy</Text>
+            <Text style={styles.legalText}>{t('auth_privacyShort')}</Text>
           </Pressable>
         </View>
         <Pressable onPress={() => router.push('/(auth)/login')} style={styles.loginLink}>
-          <Text style={styles.loginText}>Déjà un compte ? Connexion</Text>
+          <Text style={styles.loginText}>{t('welcome_login')}</Text>
         </Pressable>
       </View>
     </SafeAreaView>

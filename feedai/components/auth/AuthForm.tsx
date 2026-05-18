@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SocialAuthButtons } from '@/components/auth/SocialAuthButtons';
 import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { upsertProfileCompliance } from '@/lib/user-compliance';
 import { useRouter } from 'expo-router';
@@ -33,11 +34,12 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
+  const { t } = useTranslation();
 
-  const title = mode === 'login' ? 'Connexion' : 'Créer un compte';
-  const submitLabel = mode === 'login' ? 'Se connecter' : "S'inscrire";
+  const title = mode === 'login' ? t('auth_login') : t('auth_register');
+  const submitLabel = mode === 'login' ? t('auth_submitLogin') : t('auth_submitRegister');
   const switchLabel =
-    mode === 'login' ? 'Pas encore de compte ? S’inscrire' : 'Déjà un compte ? Connexion';
+    mode === 'login' ? t('auth_switchToRegister') : t('auth_switchToLogin');
 
   const requiresLegalConsent = mode === 'register';
   const legalReady = !requiresLegalConsent || (termsAccepted && privacyAccepted);
@@ -45,8 +47,8 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
   const ensureLegalReady = () => {
     if (!legalReady) {
       Alert.alert(
-        'Consentement requis',
-        'Pour continuer, accepte les Conditions d’utilisation et la Politique de confidentialité.',
+        t('auth_consentTitle'),
+        t('auth_consentMessage'),
       );
       return false;
     }
@@ -55,15 +57,15 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
 
   const submit = async () => {
     if (!email.trim() || password.length < 6) {
-      Alert.alert('Champs invalides', 'Email requis et mot de passe d’au moins 6 caractères.');
+      Alert.alert(t('auth_invalidFieldsTitle'), t('auth_invalidFields'));
       return;
     }
 
     const supabase = getSupabase();
     if (!supabase) {
       Alert.alert(
-        'Connexion indisponible',
-        'La connexion est temporairement indisponible. Réessaie dans un instant.',
+        t('auth_unavailableTitle'),
+        t('auth_unavailableMessage'),
       );
       return;
     }
@@ -95,14 +97,14 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
       }
 
       if (mode === 'register') {
-        Alert.alert('Compte créé', 'Vérifie ta boîte mail si la confirmation est activée.', [
-          { text: 'OK', onPress: onSuccess },
+        Alert.alert(t('auth_accountCreated'), t('auth_checkEmail'), [
+          { text: t('common_ok'), onPress: onSuccess },
         ]);
       } else {
         onSuccess();
       }
     } catch (e) {
-      Alert.alert('Erreur', e instanceof Error ? e.message : 'Authentification impossible.');
+      Alert.alert(t('common_error'), e instanceof Error ? e.message : t('auth_unavailableMessage'));
     } finally {
       setLoading(false);
     }
@@ -117,8 +119,8 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub}>
             {isSupabaseConfigured
-              ? 'Connexion sécurisée avec Google, Apple ou email.'
-              : 'Connexion sécurisée en cours de préparation.'}
+              ? t('auth_secureReady')
+              : t('auth_securePreparing')}
           </Text>
         </View>
 
@@ -148,10 +150,10 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
                   onSuccess();
                 }}
               />
-              <Text style={styles.divider}>ou</Text>
+              <Text style={styles.divider}>/</Text>
             </View>
           ) : null}
-          <Text style={styles.label}>Email</Text>
+          <Text style={styles.label}>{t('auth_email')}</Text>
           <TextInput
             autoCapitalize="none"
             autoComplete="email"
@@ -162,7 +164,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
             value={email}
             onChangeText={setEmail}
           />
-          <Text style={styles.label}>Mot de passe</Text>
+          <Text style={styles.label}>{t('auth_password')}</Text>
           <TextInput
             secureTextEntry
             placeholder="••••••••"
@@ -178,34 +180,34 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
             <ConsentRow
               checked={termsAccepted}
               onPress={() => setTermsAccepted((v) => !v)}
-              label="J’accepte les Conditions d’utilisation (obligatoire)."
+              label={t('auth_termsConsent')}
             />
             <ConsentRow
               checked={privacyAccepted}
               onPress={() => setPrivacyAccepted((v) => !v)}
-              label="J’accepte la Politique de confidentialité (obligatoire)."
+              label={t('auth_privacyConsent')}
             />
             <ConsentRow
               checked={marketingConsent}
               onPress={() => setMarketingConsent((v) => !v)}
-              label="J’accepte de recevoir les emails FeedAI Studio (optionnel)."
+              label={t('auth_marketingConsent')}
             />
             <View style={styles.legalLinks}>
               <Pressable onPress={() => router.push('/terms' as never)}>
-                <Text style={styles.legalLink}>Lire les Conditions</Text>
+                <Text style={styles.legalLink}>{t('auth_readTerms')}</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/privacy' as never)}>
-              <Text style={styles.legalLink}>Lire la Politique de confidentialité</Text>
+              <Text style={styles.legalLink}>{t('auth_readPrivacy')}</Text>
               </Pressable>
             </View>
           </View>
         ) : (
           <View style={styles.legalLinks}>
             <Pressable onPress={() => router.push('/terms' as never)}>
-              <Text style={styles.legalLink}>Conditions</Text>
+              <Text style={styles.legalLink}>{t('auth_termsShort')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/privacy' as never)}>
-              <Text style={styles.legalLink}>Confidentialité</Text>
+              <Text style={styles.legalLink}>{t('auth_privacyShort')}</Text>
             </Pressable>
           </View>
         )}

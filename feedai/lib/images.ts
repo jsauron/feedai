@@ -1,7 +1,7 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 
-const MAX_EDGE = 1200;
-const QUALITY = 0.7;
+const MAX_EDGE = 1024;
+const QUALITY = 0.68;
 
 let idCounter = 0;
 

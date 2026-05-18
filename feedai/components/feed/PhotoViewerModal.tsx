@@ -36,11 +36,26 @@ import { theme } from '@/constants/theme';
 import { fetchPhotoCaptions, fetchPhotoHashtags } from '@/lib/api';
 import { ensureCaptionsWithEmoji } from '@/lib/caption-emoji';
 import { formatHashtagBlock, joinCaptionAndHashtags } from '@/lib/hashtag-format';
+import { translate, useTranslation, type TranslationKey } from '@/lib/language';
 import { hasOriginalVersion } from '@/lib/original-storage';
 import type { FeedPhoto } from '@/stores/feedStore';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const IMAGE_HEIGHT = Math.min(SCREEN_H * 0.42, 360);
+
+function getCaptionCategoryLabel(id: CaptionCategory, language: 'fr' | 'en'): string {
+  return translate(language, `caption_category_${id}` as TranslationKey);
+}
+
+function getCaptionToneLabel(id: CaptionTone, language: 'fr' | 'en'): string {
+  return translate(language, `caption_tone_${id}` as TranslationKey);
+}
+
+function getHashtagModeLabel(id: HashtagMode, language: 'fr' | 'en'): string {
+  if (id === 'none') return translate(language, 'feed_hashtagNone');
+  if (id === 'discreet') return translate(language, 'feed_hashtagDiscreet');
+  return translate(language, 'feed_hashtagDiscovery');
+}
 
 type Props = {
   visible: boolean;
@@ -85,6 +100,7 @@ export function PhotoViewerModal({
   canDeleteFromFeed = false,
   onDeleteFromFeed,
 }: Props) {
+  const { language, t } = useTranslation();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<FeedPhoto>>(null);
   const skipToneReload = useRef(true);
@@ -164,8 +180,8 @@ export function PhotoViewerModal({
         applyHashtagsToSlot(tags, hashtagMode);
       } catch (e) {
         Alert.alert(
-          'Hashtags',
-          e instanceof Error ? e.message : 'Impossible de suggérer des hashtags.',
+          t('feed_captionHashtags'),
+          e instanceof Error ? e.message : t('viewer_hashtagError'),
         );
       } finally {
         setLoadingHashtags(false);
@@ -178,6 +194,7 @@ export function PhotoViewerModal({
       hashtagMode,
       isCarousel,
       styleId,
+      t,
     ],
   );
 
@@ -229,8 +246,8 @@ export function PhotoViewerModal({
       } catch (e) {
         if (requestId !== captionRequestId.current) return;
         Alert.alert(
-          'Légendes',
-          e instanceof Error ? e.message : 'Impossible de générer les légendes.',
+          t('feed_captionsTitle'),
+          e instanceof Error ? e.message : t('viewer_captionError'),
         );
       } finally {
         if (requestId === captionRequestId.current) {
@@ -249,6 +266,7 @@ export function PhotoViewerModal({
       styleName,
       tone,
       captionCategory,
+      t,
     ],
   );
 
@@ -377,12 +395,12 @@ export function PhotoViewerModal({
   const confirmDeleteFromFeed = () => {
     if (!current || !onDeleteFromFeed) return;
     Alert.alert(
-      'Supprimer cette photo ?',
-      'Elle sera retirée du feed (toutes les variantes). Cette action est irréversible.',
+      t('viewer_deleteTitle'),
+      t('viewer_deleteMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Supprimer',
+          text: t('common_delete'),
           style: 'destructive',
           onPress: () => {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -403,10 +421,10 @@ export function PhotoViewerModal({
     await Clipboard.setStringAsync(payload);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     Alert.alert(
-      'Copié',
+      t('common_copied'),
       withHashtags && hashtags.length
-        ? 'Légende et hashtags copiés.'
-        : 'Légende copiée dans le presse-papiers.',
+        ? t('viewer_copiedCaptionHashtags')
+        : t('viewer_copiedCaption'),
     );
   };
 
@@ -414,8 +432,10 @@ export function PhotoViewerModal({
 
   const headerTitle = useMemo(() => {
     if (slotLabel) return slotLabel;
-    return photos.length > 1 ? `Photo ${index + 1} / ${photos.length}` : 'Photo';
-  }, [index, photos.length, slotLabel]);
+    return photos.length > 1
+      ? t('viewer_headerPhotoCount', { index: index + 1, total: photos.length })
+      : t('viewer_headerPhoto');
+  }, [index, photos.length, slotLabel, t]);
 
   if (!current) return null;
 
@@ -424,7 +444,9 @@ export function PhotoViewerModal({
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <View style={styles.topBar}>
           <Pressable onPress={handleTopAction} hitSlop={12}>
-            <Text style={styles.close}>{hasPendingChanges ? 'Enregistrer' : 'Fermer'}</Text>
+            <Text style={styles.close}>
+              {hasPendingChanges ? t('viewer_save') : t('common_close')}
+            </Text>
           </Pressable>
           <Text style={styles.title}>{headerTitle}</Text>
           <View style={styles.topBarSpacer} />
@@ -468,8 +490,8 @@ export function PhotoViewerModal({
                       <View style={styles.holdHint}>
                         <Text style={styles.holdHintText}>
                           {itemShowBefore
-                            ? 'Original galerie'
-                            : 'Maintenir pour voir l’original'}
+                            ? t('viewer_originalGallery')
+                            : t('viewer_holdOriginal')}
                         </Text>
                       </View>
                     ) : null}
@@ -498,7 +520,7 @@ export function PhotoViewerModal({
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled>
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Légendes Instagram</Text>
+            <Text style={styles.sheetTitle}>{t('feed_captionInstagram')}</Text>
             <Pressable
               onPress={() => {
                 setHasPendingChanges(true);
@@ -507,12 +529,12 @@ export function PhotoViewerModal({
               disabled={loadingCaptions}
               hitSlop={8}>
               <Text style={[styles.reload, loadingCaptions && styles.reloadDisabled]}>
-                {loadingCaptions ? '…' : '↻ Regénérer'}
+                {loadingCaptions ? '…' : t('viewer_reload')}
               </Text>
             </Pressable>
           </View>
 
-          <Text style={styles.chipSectionLabel}>Voix</Text>
+          <Text style={styles.chipSectionLabel}>{t('feed_captionVoice')}</Text>
           <View style={styles.toneRow}>
             {CAPTION_CATEGORIES.map((c) => (
               <Pressable
@@ -524,21 +546,21 @@ export function PhotoViewerModal({
                     styles.toneLabel,
                     captionCategory === c.id && styles.toneLabelActive,
                   ]}>
-                  {c.label}
+                  {getCaptionCategoryLabel(c.id, language)}
                 </Text>
               </Pressable>
             ))}
           </View>
 
-          <Text style={styles.chipSectionLabel}>Format</Text>
+          <Text style={styles.chipSectionLabel}>{t('feed_captionFormat')}</Text>
           <View style={styles.toneRow}>
-            {CAPTION_TONES.map((t) => (
+            {CAPTION_TONES.map((toneOption) => (
               <Pressable
-                key={t.id}
-                style={[styles.toneChip, tone === t.id && styles.toneChipActive]}
-                onPress={() => onToneChange(t.id)}>
-                <Text style={[styles.toneLabel, tone === t.id && styles.toneLabelActive]}>
-                  {t.label}
+                key={toneOption.id}
+                style={[styles.toneChip, tone === toneOption.id && styles.toneChipActive]}
+                onPress={() => onToneChange(toneOption.id)}>
+                <Text style={[styles.toneLabel, tone === toneOption.id && styles.toneLabelActive]}>
+                  {getCaptionToneLabel(toneOption.id, language)}
                 </Text>
               </Pressable>
             ))}
@@ -546,13 +568,13 @@ export function PhotoViewerModal({
 
           {isCarousel ? (
             <Text style={styles.carouselCaptionHint}>
-              Une légende pour tout le carrousel — basée sur la 1ʳᵉ photo.
+              {t('viewer_carouselCaptionHint')}
             </Text>
           ) : null}
 
           {!canCompare ? (
             <Text style={styles.noCompareHint}>
-              Avant/après indisponible sur ce feed — relance une analyse complète depuis Importer.
+              {t('viewer_noCompareHint')}
             </Text>
           ) : null}
 
@@ -574,10 +596,8 @@ export function PhotoViewerModal({
             </View>
           )}
 
-          <Text style={styles.hashtagSectionTitle}>Hashtags (optionnel)</Text>
-          <Text style={styles.hashtagHint}>
-            Tags niche pour la découverte — pas un boost garanti.
-          </Text>
+          <Text style={styles.hashtagSectionTitle}>{t('viewer_hashtagTitle')}</Text>
+          <Text style={styles.hashtagHint}>{t('viewer_hashtagHint')}</Text>
 
           <View style={styles.toneRow}>
             {HASHTAG_MODES.map((m) => (
@@ -587,7 +607,7 @@ export function PhotoViewerModal({
                 onPress={() => onHashtagModeChange(m.id)}>
                 <Text
                   style={[styles.toneLabel, hashtagMode === m.id && styles.toneLabelActive]}>
-                  {m.label}
+                  {getHashtagModeLabel(m.id, language)}
                 </Text>
               </Pressable>
             ))}
@@ -607,7 +627,7 @@ export function PhotoViewerModal({
             style={[styles.copyBtn, !captions.length && styles.copyBtnDisabled]}
             disabled={!captions.length}
             onPress={() => void copyCaption(false)}>
-            <Text style={styles.copyBtnText}>Copier la légende</Text>
+            <Text style={styles.copyBtnText}>{t('viewer_copyCaption')}</Text>
           </Pressable>
 
           {hashtagMode !== 'none' && hashtags.length > 0 ? (
@@ -615,7 +635,7 @@ export function PhotoViewerModal({
               style={[styles.copyBtnSecondary, !captions.length && styles.copyBtnDisabled]}
               disabled={!captions.length}
               onPress={() => void copyCaption(true)}>
-              <Text style={styles.copyBtnSecondaryText}>Copier légende + hashtags</Text>
+              <Text style={styles.copyBtnSecondaryText}>{t('viewer_copyCaptionHashtags')}</Text>
             </Pressable>
           ) : null}
 
@@ -628,7 +648,7 @@ export function PhotoViewerModal({
 
           {canDeleteFromFeed && onDeleteFromFeed ? (
             <Pressable style={styles.deleteBtn} onPress={confirmDeleteFromFeed}>
-              <Text style={styles.deleteBtnText}>Supprimer du feed</Text>
+              <Text style={styles.deleteBtnText}>{t('viewer_deleteFromFeed')}</Text>
             </Pressable>
           ) : null}
         </ScrollView>

@@ -9,6 +9,7 @@ Le blueprint `render.yaml` cree un Web Service Render :
 - service : `feedai-backend`
 - runtime : Python 3.12.7
 - dossier racine : `backend`
+- plan recommande : `standard`
 - build : `pip install --upgrade pip && pip install -r requirements.txt`
 - start : `uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1`
 - healthcheck : `/health`
@@ -34,7 +35,10 @@ Avant Render, verifie Supabase :
 2. `SUPABASE_ANON_KEY` : Project Settings -> API -> anon public key.
 3. `SUPABASE_SERVICE_ROLE_KEY` : Project Settings -> API -> service_role secret key.
 4. Les migrations RLS doivent etre appliquees.
-5. Les buckets utilises par l'app doivent exister, au minimum selon le projet actuel : `photos`, `feeds`, `avatars`.
+5. Les buckets utilises par l'app doivent exister : `photos`, `feeds`, `avatars`.
+6. Applique aussi la migration `supabase/migrations/20260518_storage_buckets.sql`.
+
+Le bucket `feeds` doit rester prive. Le backend y ecrit les images retouchees avec la service role key, puis renvoie a l'app une URL signee courte. Ne rends pas ce bucket public.
 
 Important : la `SUPABASE_SERVICE_ROLE_KEY` ne va jamais dans l'app mobile. Elle doit rester uniquement dans Render.
 
@@ -78,9 +82,14 @@ ANALYZE_RATE_LIMIT_WINDOW_SEC=3600
 CAPTIONS_RATE_LIMIT_WINDOW_SEC=3600
 OPENAI_MAX_CALLS_PER_DAY=500
 
+ANALYZE_CONCURRENCY=2
+ANALYZE_QUEUE_TIMEOUT_SEC=12
+ANALYZE_RETURN_BASE64=false
+SUPABASE_GRADED_BUCKET=feeds
+
 FEEDAI_LOCAL_FIRST=true
 CAPTIONS_PREFER_AI=false
-SCORING_LOCAL_ONLY=false
+SCORING_LOCAL_ONLY=true
 OPENAI_REFINE_CAROUSELS=false
 OPENAI_CURATE_FEED=false
 RETOUCH_AI_ADVISOR=false
@@ -95,6 +104,26 @@ FEATURE_BETA_ENABLED=false
 Pour une app React Native native, CORS n'est pas le controle principal, mais il faut quand meme eviter `*` en production pour les usages web, docs et futures surfaces navigateur. Si tu n'as pas encore de domaine web, mets temporairement le domaine Render ou ton futur domaine public, puis remplace-le par `https://feedai.app`.
 
 ## 4. Deployer et tester le backend
+
+Avant de lancer le deploy, tu peux faire le preflight depuis `backend/` avec les variables de prod chargees dans ton shell :
+
+```bash
+python3 scripts/predeploy_check.py
+```
+
+Pour valider seulement la partie variables sans appel reseau Supabase :
+
+```bash
+FEEDAI_PREDEPLOY_SKIP_NETWORK=true python3 scripts/predeploy_check.py
+```
+
+Ce script verifie notamment :
+
+- les variables obligatoires ;
+- `REQUIRE_API_AUTH=true` en production ;
+- `ANALYZE_RETURN_BASE64=false` en production ;
+- `SCORING_LOCAL_ONLY=true` pour eviter le fan-out OpenAI par photo ;
+- l'existence du bucket Supabase configure par `SUPABASE_GRADED_BUCKET`.
 
 Une fois le deploy termine, Render donne une URL du type :
 
@@ -166,10 +195,13 @@ Les variables `EXPO_PUBLIC_*` sont embarquees cote app. C'est normal pour `SUPAB
 - `SUPABASE_URL` et `SUPABASE_ANON_KEY` presents sur Render.
 - `SUPABASE_SERVICE_ROLE_KEY` presente uniquement sur Render.
 - `OPENAI_API_KEY` presente uniquement sur Render.
+- `ANALYZE_RETURN_BASE64=false` sur Render.
+- `SUPABASE_GRADED_BUCKET=feeds` sur Render.
+- `SCORING_LOCAL_ONLY=true` sur Render.
 - `EXPO_PUBLIC_API_BASE_URL` pointe vers `https://...onrender.com` ou ton domaine API.
 - Les migrations Supabase/RLS sont appliquees.
-- Les buckets Supabase existent.
-- Les quotas Render sont adaptes a l'usage reel.
+- La migration des buckets Supabase est appliquee.
+- Le plan Render est au minimum `standard` pour plusieurs utilisateurs simultanes.
 - Les quotas OpenAI sont surveilles.
 - Aucun `.env` n'est committe.
 
@@ -177,9 +209,9 @@ Les variables `EXPO_PUBLIC_*` sont embarquees cote app. C'est normal pour `SUPAB
 
 Render fournit la variable `$PORT`. Ne mets pas un port fixe dans la commande de demarrage.
 
-Le blueprint utilise `--workers 1` volontairement. Les limites d'usage actuelles sont en memoire par process ; plusieurs workers auraient chacun leur compteur. Quand l'app grossira, il faudra passer ces quotas dans Redis, Supabase ou une autre persistence centrale avant de scaler horizontalement.
+Le blueprint utilise `--workers 1` volontairement. Les limites d'usage et le backpressure actuel sont en memoire par process ; plusieurs workers auraient chacun leur compteur et multiplieraient la memoire du pipeline image. Pour scaler horizontalement, il faudra passer ces quotas et jobs dans Redis, Supabase Queue ou une autre persistence centrale.
 
-Les instances gratuites Render peuvent s'endormir. Pour une app mobile en beta TestFlight, prefere au minimum un plan payant/starter afin d'eviter un premier appel tres lent.
+Les instances gratuites Render peuvent s'endormir. Pour une app mobile en beta TestFlight avec analyse image, prefere au minimum le plan `standard` configure dans `render.yaml`.
 
 Les endpoints d'analyse manipulent des images. Garde les limites de taille, type et lot : 5 images max par requete, validation Pillow, 8 a 12 MB max selon endpoint.
 

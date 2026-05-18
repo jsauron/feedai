@@ -13,6 +13,7 @@ import Slider from '@react-native-community/slider';
 import { theme } from '@/constants/theme';
 import { previewGrade } from '@/lib/api';
 import { saveGradedImageBase64 } from '@/lib/graded-storage';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   styleId: string;
@@ -34,6 +35,7 @@ export function GradeIntensityPanel({
   onIntensityChange,
   compact = false,
 }: Props) {
+  const { t } = useTranslation();
   const [showOriginal, setShowOriginal] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -64,14 +66,12 @@ export function GradeIntensityPanel({
       } catch (e) {
         if (id !== requestId.current) return;
         setPreviewUri(null);
-        setPreviewError(
-          e instanceof Error ? e.message : 'Aperçu indisponible pour le moment.',
-        );
+        setPreviewError(e instanceof Error ? e.message : t('grade_unavailable'));
       } finally {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [],
+    [t],
   );
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export function GradeIntensityPanel({
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>
       <View style={styles.labelRow}>
-        <Text style={styles.label}>Intensité de la retouche</Text>
+        <Text style={styles.label}>{t('grade_intensity')}</Text>
         <Text style={styles.value}>{percent}%</Text>
       </View>
       <Slider
@@ -120,8 +120,8 @@ export function GradeIntensityPanel({
       />
       {!compact ? (
         <View style={styles.hintRow}>
-          <Text style={styles.hint}>Léger</Text>
-          <Text style={styles.hint}>Fort</Text>
+          <Text style={styles.hint}>{t('grade_light')}</Text>
+          <Text style={styles.hint}>{t('grade_strong')}</Text>
         </View>
       ) : null}
 
@@ -147,17 +147,17 @@ export function GradeIntensityPanel({
               <View style={styles.holdHint}>
                 <Text style={styles.holdHintText}>
                   {showOriginal
-                    ? 'Original galerie'
+                    ? t('viewer_originalGallery')
                     : compact
-                      ? 'Maintenir pour original'
-                      : 'Retouche FeedAI Studio · maintenir = aperçu rapide'}
+                      ? t('grade_holdOriginal')
+                      : t('grade_holdCompare')}
                 </Text>
               </View>
             ) : null}
             {loading ? (
               <View style={styles.previewLoader}>
                 <ActivityIndicator color={theme.accent.primary} />
-                <Text style={styles.loaderText}>Calcul de l’aperçu…</Text>
+                <Text style={styles.loaderText}>{t('grade_loadingPreview')}</Text>
               </View>
             ) : null}
             {!loading && !previewUri && previewError ? (
@@ -169,16 +169,16 @@ export function GradeIntensityPanel({
           {!compact ? (
             <Text style={styles.previewCaption}>
               {previewUri
-                ? 'Maintenir la photo pour voir l’original'
+                ? t('grade_captionOriginal')
                 : loading
-                  ? 'Préparation de l’aperçu…'
-                  : 'L’aperçu est indisponible pour le moment.'}
+                  ? t('grade_captionPreparing')
+                  : t('grade_captionUnavailable')}
             </Text>
           ) : null}
         </View>
       ) : (
         <Text style={[styles.noPreview, compact && styles.noPreviewCompact]}>
-          Importe des photos pour voir l’aperçu avant / après.
+          {t('grade_noPreview')}
         </Text>
       )}
     </View>

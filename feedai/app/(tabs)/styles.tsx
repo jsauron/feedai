@@ -9,6 +9,8 @@ import { SCREEN_TOP_GAP } from '@/hooks/useScreenTopPadding';
 import { Button } from '@/components/ui/Button';
 import { getStyleById, VISUAL_STYLES } from '@/constants/styles';
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
+import { getLocalizedStyleCopy } from '@/lib/style-copy';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePhotoStore } from '@/stores/photoStore';
 import { useStyleStore } from '@/stores/styleStore';
@@ -26,6 +28,7 @@ export default function StylesScreen() {
   const gradeIntensity = useStyleStore((s) => s.gradeIntensity);
   const setStyleId = useStyleStore((s) => s.setStyleId);
   const setGradeIntensity = useStyleStore((s) => s.setGradeIntensity);
+  const { language, t } = useTranslation();
 
   const previewUri =
     isReanalyze && reanalyzeFeed?.photos[0]
@@ -42,8 +45,8 @@ export default function StylesScreen() {
 
   useEffect(() => {
     if (!feedId || !hasHydrated || reanalyzeFeed) return;
-    Alert.alert('Feed introuvable', 'Ce feed n’existe plus sur cet appareil.', [
-      { text: 'OK', onPress: () => router.replace('/(tabs)/styles') },
+    Alert.alert(t('styles_feedMissingTitle'), t('styles_feedMissingMessage'), [
+      { text: t('common_ok'), onPress: () => router.replace('/(tabs)/styles') },
     ]);
   }, [feedId, hasHydrated, reanalyzeFeed, router]);
 
@@ -64,15 +67,16 @@ export default function StylesScreen() {
       return;
     }
     if (importPhotos.length === 0) {
-      Alert.alert('Photos manquantes', 'Importe des photos avant de choisir un style.', [
-        { text: 'Importer', onPress: () => router.push('/(tabs)/import') },
+      Alert.alert(t('styles_missingPhotosTitle'), t('styles_missingPhotosMessage'), [
+        { text: t('tabs_import'), onPress: () => router.push('/(tabs)/import') },
       ]);
       return;
     }
     router.push(`/(tabs)/analyze?run=${runToken}`);
-  }, [feedId, importPhotos.length, isReanalyze, router]);
+  }, [feedId, importPhotos.length, isReanalyze, router, t]);
 
   const currentStyle = getStyleById(selectedStyleId);
+  const currentStyleCopy = currentStyle ? getLocalizedStyleCopy(currentStyle, language) : null;
   const recommendedStyleId = useMemo(() => {
     const source = isReanalyze ? reanalyzeFeed?.photos ?? [] : [];
     if (!source.length) return selectedStyleId;
@@ -92,22 +96,25 @@ export default function StylesScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>{isReanalyze ? 'Ré-appliquer un style' : 'Style visuel'}</Text>
+          <Text style={styles.title}>{isReanalyze ? t('styles_reapplyTitle') : t('styles_title')}</Text>
           <Text style={styles.sub}>
             {isReanalyze
-              ? `${photoCount} photo${photoCount > 1 ? 's' : ''} — choisis un preset et ajuste l’intensité avant de relancer le style.`
-              : 'Un preset = retouche, scoring et ambiance. Ajuste seulement l’intensité si tu veux un rendu plus discret ou plus marqué.'}
+              ? t('styles_reapplySubtitle', { count: photoCount, plural: photoCount > 1 ? 's' : '' })
+              : t('styles_subtitle')}
           </Text>
         </View>
 
         {showRecommendation ? (
           <View style={styles.recoCard}>
-            <Text style={styles.recoLabel}>Suggestion FeedAI Studio</Text>
+            <Text style={styles.recoLabel}>{t('styles_recommendationLabel')}</Text>
             <Text style={styles.recoValue}>
-              {getStyleById(recommendedStyleId)?.emoji} {getStyleById(recommendedStyleId)?.name}
+              {getStyleById(recommendedStyleId)?.emoji}{' '}
+              {getStyleById(recommendedStyleId)
+                ? getLocalizedStyleCopy(getStyleById(recommendedStyleId)!, language).name
+                : recommendedStyleId}
             </Text>
             <Text style={styles.recoHint}>
-              Basé sur les photos de ce feed. Tu peux évidemment choisir un autre rendu.
+              {t('styles_recommendationHint')}
             </Text>
           </View>
         ) : null}
@@ -120,8 +127,7 @@ export default function StylesScreen() {
             onIntensityChange={setGradeIntensity}
           />
           <Text style={styles.panelHint}>
-            Le style reste cohérent sur tout le feed, avec une adaptation photo par photo (lumière /
-            contraste) pour chaque post.
+            {t('styles_panelHint')}
           </Text>
         </View>
 
@@ -142,8 +148,8 @@ export default function StylesScreen() {
         <Button
           title={
             isReanalyze
-              ? `Ré-appliquer « ${currentStyle?.name ?? selectedStyleId} »`
-              : `Générer mon feed (${photoCount || 0} photo${photoCount > 1 ? 's' : ''})`
+              ? t('styles_reapplyButton', { style: currentStyleCopy?.name ?? selectedStyleId })
+              : t('styles_generate', { count: photoCount || 0, plural: photoCount > 1 ? 's' : '' })
           }
           onPress={onGenerate}
           disabled={photoCount === 0}

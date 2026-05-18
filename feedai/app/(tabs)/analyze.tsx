@@ -10,6 +10,7 @@ import { runAddPhotosPipeline, runFullPipeline, type PipelineProgressUpdate } fr
 import { getFeatureFlags } from '@/lib/feature-flags';
 import { mergePreservedPhotoFlags } from '@/lib/merge-feed-flags';
 import { makePhotoId } from '@/lib/images';
+import { useTranslation } from '@/lib/language';
 import { persistFeedPhotos } from '@/lib/photo-storage';
 import { feedPhotosToImported } from '@/lib/reanalyze';
 import { getArtisticDirectionForStyle } from '@/lib/style-direction';
@@ -24,17 +25,21 @@ const INITIAL_PROGRESS: PipelineProgressUpdate = {
   label: 'Analyse de tes photos…',
 };
 
-function showAnalyzeWarnings(warnings: string[]) {
+function showAnalyzeWarnings(
+  warnings: string[],
+  t: ReturnType<typeof useTranslation>['t'],
+) {
   if (warnings.length === 0) return;
   const body =
     warnings.length <= 3
       ? warnings.join('\n')
-      : `${warnings.slice(0, 3).join('\n')}\n… et ${warnings.length - 3} autre(s).`;
-  Alert.alert(`${warnings.length} photo(s) ignorée(s)`, body, [{ text: 'OK' }]);
+      : `${warnings.slice(0, 3).join('\n')}\n${t('analyze_warningsMore', { count: warnings.length - 3 })}`;
+  Alert.alert(t('analyze_warningsTitle', { count: warnings.length }), body, [{ text: t('common_ok') }]);
 }
 
 export default function AnalyzeScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { feedId: paramFeedId, run: runParam, mode } = useLocalSearchParams<{
     feedId?: string;
     run?: string;
@@ -46,7 +51,10 @@ export default function AnalyzeScreen() {
 
   useTabBarHidden(true);
 
-  const [progress, setProgress] = useState<PipelineProgressUpdate>(INITIAL_PROGRESS);
+  const [progress, setProgress] = useState<PipelineProgressUpdate>({
+    step: 0,
+    label: t('analyze_initial'),
+  });
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(true);
   const [runId, setRunId] = useState(0);
@@ -129,20 +137,20 @@ export default function AnalyzeScreen() {
     const signal = abortController.signal;
 
     if ((isReanalyze || isAddMode) && !existingFeed) {
-      setError('Feed introuvable.');
+      setError(t('analyze_feedMissing'));
       setRunning(false);
       pipelineInFlight.current = false;
       return;
     }
     if (photos.length === 0) {
-      setError(isAddMode ? 'Aucune nouvelle photo sélectionnée.' : 'Aucune photo à analyser.');
+      setError(isAddMode ? t('analyze_noNewPhoto') : t('analyze_noPhoto'));
       setRunning(false);
       pipelineInFlight.current = false;
       return;
     }
     const flags = await getFeatureFlags();
     if (!flags.aiEnabled) {
-      setError('Analyse IA temporairement désactivée. Réessaie plus tard.');
+      setError(t('analyze_aiDisabled'));
       setRunning(false);
       pipelineInFlight.current = false;
       return;
@@ -152,10 +160,10 @@ export default function AnalyzeScreen() {
     setError(null);
     setProgress(
       isAddMode
-        ? { step: 0, label: 'Analyse des nouvelles photos…' }
+        ? { step: 0, label: t('analyze_newPhotos') }
         : isReanalyze
-          ? { step: 0, label: 'Ré-analyse du feed (style + carrousels)…' }
-          : INITIAL_PROGRESS,
+          ? { step: 0, label: t('analyze_reanalyze') }
+          : { step: 0, label: t('analyze_initial') },
     );
     setStartedAt(Date.now());
 
@@ -186,7 +194,7 @@ export default function AnalyzeScreen() {
           ? await persistFeedPhotos(newOnly, (current, total) => {
               setProgress({
                 step: 4,
-                label: 'Finalisation…',
+                label: t('analyze_finalizing'),
                 photosProcessed: current,
                 photoTotal: total,
               });
@@ -199,7 +207,7 @@ export default function AnalyzeScreen() {
           activeVariantIndex: existingFeed.activeVariantIndex,
         });
         clearAddSession();
-        showAnalyzeWarnings(warnings);
+        showAnalyzeWarnings(warnings, t);
         router.replace(`/(tabs)/feed/${paramFeedId}?added=${persistedNew.length}`);
         return;
       }
@@ -218,7 +226,7 @@ export default function AnalyzeScreen() {
       const persistedPhotos = await persistFeedPhotos(analyzed, (current, total) => {
         setProgress({
           step: 4,
-          label: 'Finalisation…',
+          label: t('analyze_finalizing'),
           photosProcessed: current,
           photoTotal: total,
         });
@@ -240,7 +248,7 @@ export default function AnalyzeScreen() {
           artisticDirection,
           gradeIntensity: activeGradeIntensity,
         });
-        showAnalyzeWarnings(warnings);
+        showAnalyzeWarnings(warnings, t);
         router.replace(`/(tabs)/feed/${paramFeedId}`);
       } else {
         const feedId = makePhotoId();
@@ -254,13 +262,13 @@ export default function AnalyzeScreen() {
           activeVariantIndex: 0,
           createdAt: new Date().toISOString(),
         });
-        showAnalyzeWarnings(warnings);
+        showAnalyzeWarnings(warnings, t);
         router.replace(`/(tabs)/feed/${feedId}`);
       }
     } catch (e) {
       if (!mountedRef.current || signal.aborted) return;
-      const message = e instanceof Error ? e.message : 'Erreur inconnue';
-      if (message === 'Analyse annulée.') return;
+      const message = e instanceof Error ? e.message : t('common_unknownError');
+      if (message === t('analyze_cancelled') || message === 'Analyse annulée.') return;
       setError(message);
       if (__DEV__) {
         console.error('[FeedAI analyze]', message);
@@ -282,6 +290,7 @@ export default function AnalyzeScreen() {
     router,
     styleId,
     updateFeed,
+    t,
   ]);
 
   const runPipelineRef = useRef(runPipeline);
@@ -303,28 +312,28 @@ export default function AnalyzeScreen() {
     setRunning(true);
     setProgress(
       isAddMode
-        ? { step: 0, label: 'Analyse des nouvelles photos…' }
+        ? { step: 0, label: t('analyze_newPhotos') }
         : isReanalyze
-          ? { step: 0, label: 'Ré-analyse du feed (style + carrousels)…' }
-          : INITIAL_PROGRESS,
+          ? { step: 0, label: t('analyze_reanalyze') }
+          : { step: 0, label: t('analyze_initial') },
     );
     setStartedAt(Date.now());
     void runPipelineRef.current();
   }, [pipelineSession, isReanalyze, isAddMode, reanalyzePhotos]);
 
   const screenTitle = isAddMode
-    ? 'Ajout au feed'
+    ? t('analyze_addTitle')
     : isReanalyze
-      ? 'Ré-application du style'
-      : 'Création de ton feed';
+      ? t('analyze_reapplyTitle')
+      : t('analyze_createTitle');
 
-  const modeLabel = isAddMode ? 'Nouvelles photos' : isReanalyze ? 'Ré-analyse IA' : null;
+  const modeLabel = isAddMode ? t('analyze_newPhotosMode') : isReanalyze ? t('analyze_reanalyzeMode') : null;
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.topBar}>
         <Pressable onPress={cancel} hitSlop={12}>
-          <Text style={styles.cancel}>Annuler</Text>
+          <Text style={styles.cancel}>{t('common_cancel')}</Text>
         </Pressable>
         {modeLabel ? <Text style={styles.modeLabel}>{modeLabel}</Text> : null}
       </View>

@@ -3,6 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { theme } from '@/constants/theme';
+import { useTranslation } from '@/lib/language';
 
 type Props = {
   fallbackHref?: Href;
@@ -10,6 +11,7 @@ type Props = {
 
 export function HeaderBackButton({ fallbackHref = '/(tabs)' }: Props) {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <Pressable
@@ -23,7 +25,7 @@ export function HeaderBackButton({ fallbackHref = '/(tabs)' }: Props) {
       hitSlop={12}
       style={styles.btn}
       accessibilityRole="button"
-      accessibilityLabel="Retour">
+      accessibilityLabel={t('common_back')}>
       <FontAwesome name="chevron-left" size={20} color={theme.accent.primary} />
     </Pressable>
   );

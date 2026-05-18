@@ -22,6 +22,8 @@ class AnalyzedPhoto(BaseModel):
     height: int = 0
     scores: PhotoScores
     graded_image_base64: Optional[str] = None
+    graded_image_url: Optional[str] = None
+    graded_storage_path: Optional[str] = None
 
 
 class AnalyzePhotoError(BaseModel):

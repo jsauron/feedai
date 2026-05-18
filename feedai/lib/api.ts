@@ -9,7 +9,7 @@ import { getApiAuthHeaders } from '@/lib/api-auth';
 import { dedupeIds } from '@/lib/feed-utils';
 import { getActiveFeedPhotos } from '@/lib/feed-excluded';
 import { selectPhotosForFeed } from '@/lib/photo-selection';
-import { saveGradedImageBase64 } from '@/lib/graded-storage';
+import { saveGradedImageBase64, saveGradedImageUrl } from '@/lib/graded-storage';
 import { persistOriginalPhotoUri } from '@/lib/original-storage';
 
 const DEFAULT_PROD_API_BASE = 'https://feedai-backend-hztk.onrender.com';
@@ -18,7 +18,8 @@ export const API_BASE =
 const BATCH_SIZE = 5;
 const REQUEST_TIMEOUT_MS = 90_000;
 const ANALYZE_TIMEOUT_MS = 150_000;
-const ANALYZE_TIMEOUT_RETRY_COUNT = 1;
+const ANALYZE_TIMEOUT_RETRY_COUNT = 2;
+const ANALYZE_RETRY_BASE_DELAY_MS = 1_200;
 const GENERATE_FEED_TIMEOUT_MS = 180_000;
 const SECONDS_PER_BATCH_ESTIMATE = 15;
 
@@ -26,6 +27,7 @@ type AnalyzePhotoResponse = {
   id: string;
   scores: FeedPhoto['scores'];
   graded_image_base64?: string | null;
+  graded_image_url?: string | null;
   width?: number;
   height?: number;
 };
@@ -59,18 +61,43 @@ export function estimatePipelineSeconds(photoCount: number): number {
 export type PipelineProgressCallback = (update: PipelineProgressUpdate) => void;
 
 async function readApiError(res: Response, fallback: string): Promise<string> {
+  const { text, data } = await readApiBody<{ detail?: string | { msg?: string }[] }>(res);
+  return formatApiErrorBody(text, data, fallback);
+}
+
+async function readApiBody<T>(res: Response): Promise<{ text: string; data: T | null }> {
   const text = await res.text();
-  if (!text) return fallback;
+  if (!text) return { text, data: null };
   try {
-    const json = JSON.parse(text) as { detail?: string | { msg?: string }[] };
-    if (typeof json.detail === 'string') return json.detail;
-    if (Array.isArray(json.detail) && json.detail[0]?.msg) {
-      return json.detail.map((d) => d.msg).join(', ');
-    }
+    return { text, data: JSON.parse(text) as T };
   } catch {
-    /* plain text body */
+    return { text, data: null };
   }
+}
+
+function formatApiErrorBody(
+  text: string,
+  data: { detail?: string | { msg?: string }[] } | null,
+  fallback: string,
+): string {
+  if (!text) return fallback;
+  if (typeof data?.detail === 'string') return data.detail;
+  if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+    return data.detail.map((d) => d.msg).join(', ');
+  }
+  if (text.trimStart().startsWith('<')) return fallback;
   return text.length > 200 ? fallback : text;
+}
+
+async function readApiJson<T>(res: Response, fallback: string): Promise<T> {
+  const { text, data } = await readApiBody<T & { detail?: string | { msg?: string }[] }>(res);
+  if (!res.ok) {
+    throw new Error(formatApiErrorBody(text, data, fallback));
+  }
+  if (!data) {
+    throw new Error(`${fallback}. Le serveur a renvoyé une réponse invalide.`);
+  }
+  return data as T;
 }
 
 function networkHint(): string {
@@ -80,6 +107,35 @@ function networkHint(): string {
 function isAnalyzeTimeoutError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return error.message.includes('Délai dépassé') && error.message.includes('analyze');
+}
+
+class RetryableAnalyzeError extends Error {
+  constructor(
+    message: string,
+    readonly retryAfterMs: number = ANALYZE_RETRY_BASE_DELAY_MS,
+  ) {
+    super(message);
+    this.name = 'RetryableAnalyzeError';
+  }
+}
+
+function isAnalyzeRetryableError(error: unknown): error is RetryableAnalyzeError {
+  return error instanceof RetryableAnalyzeError || isAnalyzeTimeoutError(error);
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(new Error('Analyse annulée.'));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new Error('Analyse annulée.'));
+      },
+      { once: true },
+    );
+  });
 }
 
 async function fetchWithTimeout(
@@ -148,14 +204,20 @@ export async function checkApiHealth(): Promise<ApiHealth> {
     throw new Error(`Service momentanément indisponible. ${networkHint()}`);
   }
 
-  const base = (await res.json()) as { openai?: { configured?: boolean } };
+  const base = await readApiJson<{ openai?: { configured?: boolean } }>(
+    res,
+    `Service momentanément indisponible. ${networkHint()}`,
+  );
   let openaiConfigured = Boolean(base.openai?.configured);
   let openaiOk = false;
   let openaiReason: string | undefined;
 
   try {
     const aiRes = await fetchWithTimeout(`${API_BASE}/health/ai`, { method: 'GET' }, 'health-ai');
-    const ai = (await aiRes.json()) as { ok?: boolean; configured?: boolean; reason?: string };
+    const ai = await readApiJson<{ ok?: boolean; configured?: boolean; reason?: string }>(
+      aiRes,
+      'Test OpenAI indisponible',
+    );
     openaiConfigured = Boolean(ai.configured ?? openaiConfigured);
     openaiOk = Boolean(ai.ok);
     openaiReason = ai.reason;
@@ -200,7 +262,10 @@ export async function previewGrade(params: PreviewGradeParams): Promise<string> 
     throw new Error(await readApiError(res, `Aperçu retouche (${res.status})`));
   }
 
-  const data = (await res.json()) as { graded_image_base64: string };
+  const data = await readApiJson<{ graded_image_base64: string }>(
+    res,
+    `Aperçu retouche (${res.status})`,
+  );
   if (!data.graded_image_base64) {
     throw new Error('Aperçu retouche vide');
   }
@@ -237,18 +302,37 @@ async function uploadBatch(
     ANALYZE_TIMEOUT_MS,
   );
 
-  const data = (await res.json()) as {
+  const { text, data } = await readApiBody<{
     photos?: AnalyzePhotoResponse[];
     errors?: { photo_id: string; detail: string }[];
-  };
+    detail?: string | { msg?: string }[];
+  }>(res);
 
-  const batchErrors = data.errors ?? [];
+  const batchErrors = data?.errors ?? [];
 
   if (!res.ok) {
     if (batchErrors.length > 0) {
       return { photos: [], errors: batchErrors };
     }
-    throw new Error(await readApiError(res, `Analyse échouée (${res.status})`));
+    const message = formatApiErrorBody(
+      text,
+      data,
+      `Analyse échouée (${res.status}). Réessaie dans un instant.`,
+    );
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      const retryAfter = Number(res.headers.get('Retry-After') ?? '0');
+      throw new RetryableAnalyzeError(
+        message,
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1000
+          : ANALYZE_RETRY_BASE_DELAY_MS,
+      );
+    }
+    throw new Error(message);
+  }
+
+  if (!data) {
+    throw new Error('Analyse indisponible. Le serveur redémarre peut-être, réessaie dans un instant.');
   }
 
   const analyzedPayload = data.photos ?? [];
@@ -269,7 +353,9 @@ async function uploadBatch(
       originalUri = await persistOriginalPhotoUri(originalUri, p.id);
     }
     let uri = uploadUri;
-    if (p.graded_image_base64) {
+    if (p.graded_image_url) {
+      uri = await saveGradedImageUrl(p.graded_image_url, p.id);
+    } else if (p.graded_image_base64) {
       uri = await saveGradedImageBase64(p.graded_image_base64, p.id);
     }
     out.push({
@@ -365,13 +451,17 @@ export async function analyzePhotos(
         break;
       } catch (error) {
         const canRetry =
-          isAnalyzeTimeoutError(error) &&
+          isAnalyzeRetryableError(error) &&
           attempt < ANALYZE_TIMEOUT_RETRY_COUNT &&
           !signal?.aborted;
         if (!canRetry) throw error;
+        const retryDelay =
+          error instanceof RetryableAnalyzeError
+            ? error.retryAfterMs
+            : ANALYZE_RETRY_BASE_DELAY_MS * (attempt + 1);
         if (__DEV__) {
           console.warn(
-            `[FeedAI analyze] lot ${batchIndex}/${batchTotal} timeout, retry ${attempt + 1}/${ANALYZE_TIMEOUT_RETRY_COUNT}`,
+            `[FeedAI analyze] lot ${batchIndex}/${batchTotal} retry ${attempt + 1}/${ANALYZE_TIMEOUT_RETRY_COUNT}`,
           );
         }
         onProgress?.({
@@ -382,6 +472,7 @@ export async function analyzePhotos(
           photosProcessed: i,
           photoTotal: photos.length,
         });
+        await sleep(retryDelay, signal);
       }
     }
     if (!uploadResult) {
@@ -469,7 +560,10 @@ export async function generateFeedVariants(
   }
 
   onProgress?.({ step: 3, label: 'Assemblage final du feed…' });
-  const data = (await res.json()) as { variants: GenerateFeedApiVariant[] };
+  const data = await readApiJson<{ variants: GenerateFeedApiVariant[] }>(
+    res,
+    `Génération échouée (${res.status})`,
+  );
   return data.variants.map((v) => ({
     id: v.id,
     photoIds: dedupeIds(v.photo_ids),
@@ -538,7 +632,10 @@ export async function fetchPhotoCaptions(params: CaptionRequest): Promise<string
     throw new Error(await readApiError(res, `Légendes indisponibles (${res.status})`));
   }
 
-  const data = (await res.json()) as { captions: string[] };
+  const data = await readApiJson<{ captions: string[] }>(
+    res,
+    `Légendes indisponibles (${res.status})`,
+  );
   return data.captions?.length ? data.captions : [];
 }
 
@@ -577,7 +674,10 @@ export async function fetchPhotoHashtags(params: HashtagRequest): Promise<string
     throw new Error(await readApiError(res, `Hashtags indisponibles (${res.status})`));
   }
 
-  const data = (await res.json()) as { hashtags: string[] };
+  const data = await readApiJson<{ hashtags: string[] }>(
+    res,
+    `Hashtags indisponibles (${res.status})`,
+  );
   return data.hashtags?.length ? data.hashtags : [];
 }
 

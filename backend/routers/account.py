@@ -66,10 +66,21 @@ async def _cleanup_storage_prefix(
     bucket: str,
     user_id: str,
 ) -> None:
+    await _delete_storage_prefix(client, base, headers, bucket, f"{user_id}/")
+    await _delete_storage_prefix(client, base, headers, bucket, f"users/{user_id}/")
+
+
+async def _delete_storage_prefix(
+    client: httpx.AsyncClient,
+    base: str,
+    headers: dict[str, str],
+    bucket: str,
+    prefix: str,
+) -> None:
     list_res = await client.post(
         f"{base}/storage/v1/object/list/{bucket}",
         headers=headers,
-        json={"prefix": f"{user_id}/", "limit": 1000, "offset": 0},
+        json={"prefix": prefix, "limit": 1000, "offset": 0},
     )
     if list_res.status_code >= 400:
         return
@@ -82,7 +93,11 @@ async def _cleanup_storage_prefix(
             continue
         name = item.get("name")
         if isinstance(name, str) and name:
-            paths.append(f"{user_id}/{name}")
+            path = f"{prefix}{name}"
+            if item.get("id") is None:
+                await _delete_storage_prefix(client, base, headers, bucket, f"{path}/")
+            else:
+                paths.append(path)
     if not paths:
         return
     for path in paths:

@@ -12,6 +12,7 @@ import { theme } from '@/constants/theme';
 import { deleteMyAccount } from '@/lib/account-api';
 import { signOut } from '@/lib/auth-oauth';
 import { getFeedDisplayName } from '@/lib/feed-display-name';
+import { getLanguagePreferenceLabel, useTranslation, type LanguagePreference } from '@/lib/language';
 import { clearLocalUserData } from '@/lib/local-user-data';
 import { cancelAllScheduledLocalNotifications } from '@/lib/notifications';
 import { clearPublishPlanForFeed } from '@/lib/publish-plan-cleanup';
@@ -42,6 +43,7 @@ export default function ProfileScreen() {
   const [savingMarketing, setSavingMarketing] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [complianceOpen, setComplianceOpen] = useState(false);
+  const { locale, preference: languagePreference, setLanguagePreference, t } = useTranslation();
 
   const accountUser = user ?? session?.user ?? null;
   const account = getConnectedUserProfile(accountUser, avatarOverrideUri);
@@ -83,12 +85,12 @@ export default function ProfileScreen() {
 
   const confirmDeleteFeed = (feedId: string, label: string) => {
     Alert.alert(
-      'Supprimer ce feed ?',
-      `${label} sera effacé de l’app (photos locales conservées sur l’appareil).`,
+      t('profile_deleteFeedTitle'),
+      t('profile_deleteFeedMessage', { label }),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Supprimer',
+          text: t('common_delete'),
           style: 'destructive',
           onPress: () => {
             const publishStore = usePublishStore.getState();
@@ -112,7 +114,7 @@ export default function ProfileScreen() {
       clearLocalUserData();
       clearUser();
     } catch (e) {
-      Alert.alert('Erreur', e instanceof Error ? e.message : 'Déconnexion impossible.');
+      Alert.alert(t('common_error'), e instanceof Error ? e.message : t('profile_signOutError'));
     } finally {
       setSigningOut(false);
     }
@@ -124,29 +126,40 @@ export default function ProfileScreen() {
       await setMarketingConsent(enabled);
       setMarketingConsentState(enabled);
     } catch (e) {
-      Alert.alert('Consentement marketing', e instanceof Error ? e.message : 'Mise à jour impossible.');
+      Alert.alert(
+        t('profile_marketingErrorTitle'),
+        e instanceof Error ? e.message : t('profile_marketingError'),
+      );
     } finally {
       setSavingMarketing(false);
     }
   };
 
+  const onSelectLanguage = async (preference: LanguagePreference) => {
+    try {
+      await setLanguagePreference(preference);
+    } catch {
+      Alert.alert(t('profile_language'), t('profile_languageError'));
+    }
+  };
+
   const confirmDeleteAccount = () => {
     Alert.alert(
-      'Supprimer mon compte ?',
-      'Cette action est définitive : suppression de ton compte et de tes données FeedAI Studio.',
+      t('profile_deleteAccountTitle'),
+      t('profile_deleteAccountMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Continuer',
+          text: t('common_continue'),
           style: 'destructive',
           onPress: () => {
             Alert.alert(
-              'Confirmation finale',
-              'Confirmer la suppression définitive du compte ?',
+              t('profile_finalConfirmTitle'),
+              t('profile_finalConfirmMessage'),
               [
-                { text: 'Annuler', style: 'cancel' },
+                { text: t('common_cancel'), style: 'cancel' },
                 {
-                  text: 'Supprimer définitivement',
+                  text: t('profile_deleteForever'),
                   style: 'destructive',
                   onPress: () => void handleDeleteAccount(),
                 },
@@ -165,10 +178,10 @@ export default function ProfileScreen() {
       await cancelAllScheduledLocalNotifications();
       clearLocalUserData();
       clearUser();
-      Alert.alert('Compte supprimé', 'Ton compte et tes données associées ont été supprimés.');
+      Alert.alert(t('profile_accountDeletedTitle'), t('profile_accountDeletedMessage'));
       router.replace('/(auth)/login');
     } catch (e) {
-      Alert.alert('Suppression impossible', e instanceof Error ? e.message : 'Erreur inconnue.');
+      Alert.alert(t('profile_deleteImpossible'), e instanceof Error ? e.message : t('common_unknownError'));
     } finally {
       setDeletingAccount(false);
     }
@@ -183,7 +196,7 @@ export default function ProfileScreen() {
         setAvatarOverrideUri(uri);
       }
     } catch (e) {
-      Alert.alert('Photo de profil', e instanceof Error ? e.message : 'Impossible de modifier la photo.');
+      Alert.alert(t('profile_avatarTitle'), e instanceof Error ? e.message : t('profile_avatarError'));
     } finally {
       setAvatarBusy(false);
     }
@@ -192,12 +205,12 @@ export default function ProfileScreen() {
   const confirmResetAvatar = () => {
     if (!accountUser?.id || !hasCustomAvatar) return;
     Alert.alert(
-      'Revenir à la photo du compte ?',
-      'La photo choisie dans FeedAI Studio sera retirée. La photo liée à ton compte sera à nouveau affichée si disponible.',
+      t('profile_resetAvatarTitle'),
+      t('profile_resetAvatarMessage'),
       [
-        { text: 'Annuler', style: 'cancel' },
+        { text: t('common_cancel'), style: 'cancel' },
         {
-          text: 'Retirer',
+          text: t('common_remove'),
           style: 'destructive',
           onPress: () => {
             void clearProfileAvatarOverride(accountUser.id).then(() => setAvatarOverrideUri(null));
@@ -210,26 +223,28 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Profil</Text>
+        <Text style={styles.title}>{t('profile_title')}</Text>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Mon compte</Text>
+          <Text style={styles.cardTitle}>{t('profile_account')}</Text>
           {session ? (
             <View style={styles.accountRow}>
               <ProfileAvatar uri={account.avatarUrl} initials={account.initials} />
               <View style={styles.accountCopy}>
                 <Text style={styles.accountName}>
-                  {account.displayName ?? account.email ?? 'Compte FeedAI Studio'}
+                  {account.displayName ?? account.email ?? t('profile_defaultAccount')}
                 </Text>
                 {account.email ? <Text style={styles.email}>{account.email}</Text> : null}
                 {account.providerLabel ? (
-                  <Text style={styles.provider}>Connecté avec {account.providerLabel}</Text>
+                  <Text style={styles.provider}>
+                    {t('profile_connectedWith', { provider: account.providerLabel })}
+                  </Text>
                 ) : null}
               </View>
             </View>
           ) : (
             <Text style={styles.body}>
-              Connecte-toi pour retrouver tes feeds sur tes appareils.
+              {t('profile_loginHint')}
             </Text>
           )}
 
@@ -237,12 +252,12 @@ export default function ProfileScreen() {
             <>
               <SocialAuthButtons />
               <Button
-                title="Connexion email"
+                title={t('profile_loginEmail')}
                 variant="ghost"
                 onPress={() => router.push('/(auth)/login')}
               />
               <Button
-                title="Créer un compte email"
+                title={t('profile_registerEmail')}
                 variant="ghost"
                 onPress={() => router.push('/(auth)/register')}
               />
@@ -252,10 +267,10 @@ export default function ProfileScreen() {
               <Button
                 title={
                   avatarBusy
-                    ? 'Ouverture…'
+                    ? t('profile_opening')
                     : hasAvatar
-                      ? 'Modifier la photo'
-                      : 'Ajouter une photo'
+                      ? t('profile_editPhoto')
+                      : t('profile_addPhoto')
                 }
                 variant="ghost"
                 disabled={avatarBusy}
@@ -266,11 +281,11 @@ export default function ProfileScreen() {
                   style={styles.resetAvatarButton}
                   onPress={confirmResetAvatar}
                   disabled={avatarBusy}>
-                  <Text style={styles.resetAvatarText}>Utiliser la photo du compte connecté</Text>
+                  <Text style={styles.resetAvatarText}>{t('profile_useConnectedPhoto')}</Text>
                 </Pressable>
               ) : null}
               <Button
-                title={signingOut ? 'Déconnexion…' : 'Se déconnecter'}
+                title={signingOut ? t('profile_signingOut') : t('profile_signOut')}
                 variant="ghost"
                 disabled={signingOut}
                 onPress={() => void handleSignOut()}
@@ -279,14 +294,42 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        <View style={styles.card}>
+          <View style={styles.settingsCopy}>
+            <Text style={styles.cardTitle}>{t('profile_language')}</Text>
+            <Text style={styles.settingsHint}>
+              {getLanguagePreferenceLabel(languagePreference)} · {t('profile_languageHint')}
+            </Text>
+          </View>
+          <View style={styles.segmentedControl} accessibilityRole="tablist">
+            {(['auto', 'fr', 'en'] as LanguagePreference[]).map((preference) => {
+              const selected = languagePreference === preference;
+              const label =
+                preference === 'auto' ? 'Auto' : preference === 'fr' ? 'FR' : 'EN';
+              return (
+                <Pressable
+                  key={preference}
+                  style={[styles.segmentButton, selected && styles.segmentButtonActive]}
+                  onPress={() => void onSelectLanguage(preference)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}>
+                  <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {session ? (
           <View style={styles.card}>
             <Pressable
               style={styles.complianceHeader}
               onPress={() => setComplianceOpen((prev) => !prev)}
               accessibilityRole="button"
-              accessibilityLabel="Afficher ou masquer paramètres et conformité">
-              <Text style={styles.cardTitle}>Paramètres & conformité</Text>
+              accessibilityLabel={t('profile_settingsA11y')}>
+              <Text style={styles.cardTitle}>{t('profile_settings')}</Text>
               <View style={styles.complianceChevronWrap}>
                 <Text style={[styles.complianceChevron, complianceOpen && styles.complianceChevronOpen]}>
                   ▾
@@ -298,9 +341,9 @@ export default function ProfileScreen() {
               <>
                 <View style={styles.settingsRow}>
                   <View style={styles.settingsCopy}>
-                    <Text style={styles.settingsTitle}>Emails marketing</Text>
+                    <Text style={styles.settingsTitle}>{t('profile_marketing')}</Text>
                     <Text style={styles.settingsHint}>
-                      Nouveautés, conseils et offres FeedAI Studio (optionnel, désactivable à tout moment).
+                      {t('profile_marketingHint')}
                     </Text>
                   </View>
                   <Switch
@@ -314,10 +357,10 @@ export default function ProfileScreen() {
 
                 <View style={styles.legalLinkRow}>
                   <Pressable style={styles.legalLinkChip} onPress={() => router.push('/privacy' as never)}>
-                    <Text style={styles.link}>Politique de confidentialité</Text>
+                    <Text style={styles.link}>{t('profile_privacy')}</Text>
                   </Pressable>
                   <Pressable style={styles.legalLinkChip} onPress={() => router.push('/terms' as never)}>
-                    <Text style={styles.link}>Conditions d’utilisation</Text>
+                    <Text style={styles.link}>{t('profile_terms')}</Text>
                   </Pressable>
                 </View>
                 <Pressable
@@ -325,7 +368,7 @@ export default function ProfileScreen() {
                   onPress={confirmDeleteAccount}
                   disabled={deletingAccount}>
                   <Text style={styles.linkDanger}>
-                    {deletingAccount ? 'Suppression en cours…' : 'Supprimer mon compte'}
+                    {deletingAccount ? t('profile_deletingAccount') : t('profile_deleteAccount')}
                   </Text>
                 </Pressable>
               </>
@@ -333,9 +376,9 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.section}>Mes feeds ({feeds.length})</Text>
+        <Text style={styles.section}>{t('profile_feedsTitle', { count: feeds.length })}</Text>
         {feeds.length === 0 ? (
-          <Text style={styles.empty}>Aucun feed. Lance une création depuis l’onglet Importer.</Text>
+          <Text style={styles.empty}>{t('profile_noFeeds')}</Text>
         ) : (
           <View style={styles.list}>
             {feeds.map((feed, index) => {
@@ -351,37 +394,38 @@ export default function ProfileScreen() {
                       setRenameTarget({ id: feed.id, name: feed.name ?? '' })
                     }
                     delayLongPress={400}
-                    accessibilityHint="Appui long pour renommer">
+                    accessibilityHint={t('profile_longPressRename')}>
                     <Text style={styles.rowTitle}>
                       {style?.emoji} {displayName}
                     </Text>
                     <Text style={styles.rowMeta}>
-                      {styleLabel} · {feed.photos.length} photos ·{' '}
-                      {new Date(feed.createdAt).toLocaleDateString('fr-FR')}
+                      {styleLabel} · {feed.photos.length}{' '}
+                      {t(feed.photos.length > 1 ? 'common_photos' : 'common_photo')} ·{' '}
+                      {new Date(feed.createdAt).toLocaleDateString(locale)}
                     </Text>
                   </Pressable>
                   <View style={styles.rowActions}>
                     <Pressable
                       style={styles.rowAction}
                       onPress={() => router.push(`/(tabs)/feed/${feed.id}`)}>
-                      <Text style={styles.link}>Ouvrir</Text>
+                      <Text style={styles.link}>{t('common_open')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.rowAction}
                       onPress={() =>
                         setRenameTarget({ id: feed.id, name: feed.name ?? '' })
                       }>
-                      <Text style={styles.link}>Renommer</Text>
+                      <Text style={styles.link}>{t('common_rename')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.rowAction}
                       onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
-                      <Text style={styles.link}>Style</Text>
+                      <Text style={styles.link}>{t('common_style')}</Text>
                     </Pressable>
                     <Pressable
                       style={styles.rowAction}
                       onPress={() => confirmDeleteFeed(feed.id, displayName)}>
-                      <Text style={styles.linkDanger}>Supprimer</Text>
+                      <Text style={styles.linkDanger}>{t('common_delete')}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -585,6 +629,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: theme.text.muted,
+  },
+  segmentedControl: {
+    minHeight: 44,
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.elevated,
+    padding: 3,
+    gap: 3,
+  },
+  segmentButton: {
+    flex: 1,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+  },
+  segmentButtonActive: {
+    backgroundColor: theme.accent.primary,
+  },
+  segmentText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: theme.text.secondary,
+  },
+  segmentTextActive: {
+    color: theme.bg.primary,
   },
   settingsAction: {
     minHeight: 44,

@@ -1,0 +1,61 @@
+services:
+  - type: web
+    name: feedai-backend
+    runtime: python
+    rootDir: backend
+    plan: starter
+    autoDeploy: true
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ENVIRONMENT
+        value: "production"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: REQUIRE_API_AUTH
+        value: "true"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: "https://feedai.app"
+      - key: CORS_ALLOW_CREDENTIALS
+        value: "false"
+      - key: ANALYZE_MAX_REQUESTS_PER_HOUR
+        value: "120"
+      - key: CAPTIONS_MAX_REQUESTS_PER_HOUR
+        value: "80"
+      - key: ANALYZE_RATE_LIMIT_WINDOW_SEC
+        value: "3600"
+      - key: CAPTIONS_RATE_LIMIT_WINDOW_SEC
+        value: "3600"
+      - key: OPENAI_MAX_CALLS_PER_DAY
+        value: "500"
+      - key: FEEDAI_LOCAL_FIRST
+        value: "true"
+      - key: CAPTIONS_PREFER_AI
+        value: "false"
+      - key: SCORING_LOCAL_ONLY
+        value: "false"
+      - key: OPENAI_REFINE_CAROUSELS
+        value: "false"
+      - key: OPENAI_CURATE_FEED
+        value: "false"
+      - key: RETOUCH_AI_ADVISOR
+        value: "false"
+      - key: FEATURE_AI_ENABLED
+        value: "true"
+      - key: FEATURE_NOTIFICATIONS_ENABLED
+        value: "true"
+      - key: FEATURE_UPLOADS_ENABLED
+        value: "true"
+      - key: FEATURE_PUBLISHING_ENABLED
+        value: "true"
+      - key: FEATURE_BETA_ENABLED
+        value: "false"

@@ -1,5 +1,4 @@
 import logging
-import os
 
 from dotenv import load_dotenv
 
@@ -9,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from core.config import get_settings
 from routers import account, analyze, captions, config, feed, hashtags
 from services.openai_health import check_openai_connection
 
@@ -17,18 +17,12 @@ logger = logging.getLogger("feedai")
 
 app = FastAPI(title="FeedAI API", version="0.1.0")
 
-_cors_raw = os.getenv("CORS_ORIGINS", "*").strip()
-_cors_origins = [o.strip() for o in _cors_raw.split(",") if o.strip()] or ["*"]
-_allow_credentials = os.getenv("CORS_ALLOW_CREDENTIALS", "false").strip().lower() in (
-    "1",
-    "true",
-    "yes",
-)
+settings = get_settings()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
-    allow_credentials=_allow_credentials,
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
@@ -59,6 +53,7 @@ def root():
         "health": "/health",
         "endpoints": [
             "POST /api/analyze",
+            "POST /analyze",
             "POST /api/preview-grade",
             "POST /api/captions",
             "POST /api/hashtags",
@@ -72,11 +67,10 @@ def root():
 
 @app.get("/health")
 def health():
-    key = os.getenv("OPENAI_API_KEY", "").strip()
     return {
         "status": "ok",
         "openai": {
-            "configured": bool(key),
+            "configured": settings.openai_configured,
             "test_url": "/health/ai",
         },
     }

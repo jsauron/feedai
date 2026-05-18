@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 import os
 
 from openai import AsyncOpenAI
+
+logger = logging.getLogger(__name__)
 
 
 async def check_openai_connection() -> dict:
@@ -29,9 +32,10 @@ async def check_openai_connection() -> dict:
             "configured": True,
             "reason": "Connexion OpenAI OK",
         }
-    except Exception as exc:
+    except Exception:
+        logger.exception("OpenAI health check failed")
         return {
             "ok": False,
             "configured": True,
-            "reason": str(exc),
+            "reason": "Connexion OpenAI échouée. Vérifie la clé API et la facturation côté serveur.",
         }

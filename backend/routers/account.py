@@ -1,43 +1,35 @@
 from __future__ import annotations
 
-import os
 from typing import Any, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
+from core.config import get_settings
 from deps.auth import require_api_user_payload
+from services.supabase import service_headers
 
 router = APIRouter()
 
 
 def _supabase_base() -> str:
-    return os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    return get_settings().supabase_url
 
 
 def _service_role() -> str:
-    return os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    return get_settings().supabase_service_role_key
 
 
 def _cleanup_tables() -> list[str]:
-    raw = os.getenv(
-        "SUPABASE_ACCOUNT_CLEANUP_TABLES",
-        "feeds,feed_items,photos,analyses,captions,schedules,notifications,usage_logs",
-    )
-    return [name.strip() for name in raw.split(",") if name.strip()]
+    return get_settings().supabase_account_cleanup_tables
 
 
 def _storage_buckets() -> list[str]:
-    raw = os.getenv("SUPABASE_USER_STORAGE_BUCKETS", "photos,feeds,avatars")
-    return [name.strip() for name in raw.split(",") if name.strip()]
+    return get_settings().supabase_user_storage_buckets
 
 
 def _service_headers(service_role: str) -> dict[str, str]:
-    return {
-        "apikey": service_role,
-        "Authorization": f"Bearer {service_role}",
-        "Content-Type": "application/json",
-    }
+    return service_headers()
 
 
 async def _delete_table_rows(

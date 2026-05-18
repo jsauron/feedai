@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any, Optional
 
 import httpx
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from core.config import get_settings
+from services.supabase import fetch_user
 
 logger = logging.getLogger("feedai.auth")
 
@@ -14,31 +16,17 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def _auth_required() -> bool:
-    return os.getenv("REQUIRE_API_AUTH", "true").strip().lower() in ("1", "true", "yes")
+    return get_settings().require_api_auth
 
 
 async def fetch_supabase_user(token: str) -> Optional[dict[str, Any]]:
-    base = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-    anon = os.getenv("SUPABASE_ANON_KEY", "").strip()
-    if not base or not anon:
+    settings = get_settings()
+    if not settings.supabase_auth_configured:
         logger.warning("REQUIRE_API_AUTH actif mais SUPABASE_URL / SUPABASE_ANON_KEY manquants")
         return False
 
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            res = await client.get(
-                f"{base}/auth/v1/user",
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "apikey": anon,
-                },
-            )
-            if res.status_code != 200:
-                return None
-            payload = res.json()
-            if not isinstance(payload, dict):
-                return None
-            return payload
+        return await fetch_user(token)
     except httpx.HTTPError:
         logger.exception("échec vérification JWT Supabase")
         return False

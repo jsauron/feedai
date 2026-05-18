@@ -49,6 +49,24 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 - Docs : http://localhost:8000/docs
 - Sans `OPENAI_API_KEY` → scoring mock (suffisant pour tester)
 
+## Déploiement Render
+
+Le backend est prêt pour Render via [`render.yaml`](./render.yaml).
+
+- Guide complet : [`docs/RENDER_BACKEND_DEPLOYMENT.md`](./docs/RENDER_BACKEND_DEPLOYMENT.md)
+- Service : `feedai-backend`
+- Root directory : `backend`
+- Healthcheck : `/health`
+- Start command : `uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1`
+
+Après déploiement, l’app mobile doit pointer vers l’URL Render :
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=https://feedai-backend.onrender.com
+```
+
+Ne mets jamais `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY` dans `feedai/.env` ou dans une variable publique Expo.
+
 ## App mobile
 
 ```bash

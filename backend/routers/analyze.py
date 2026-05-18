@@ -39,6 +39,7 @@ def _is_image_upload(upload: UploadFile) -> bool:
     return name.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"))
 
 
+@router.post("/analyze", response_model=AnalyzeResponse, include_in_schema=False)
 @router.post("/api/analyze", response_model=AnalyzeResponse)
 async def analyze_photos(
     request: Request,

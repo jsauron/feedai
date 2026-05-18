@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+
+
+def _truthy(value: str, *, default: bool = False) -> bool:
+    if not value:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _csv(value: str, *, default: list[str]) -> list[str]:
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    return items or default
+
+
+@dataclass(frozen=True)
+class Settings:
+    environment: str
+    openai_api_key: str
+    require_api_auth: bool
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str
+    cors_origins: list[str]
+    cors_allow_credentials: bool
+    supabase_account_cleanup_tables: list[str]
+    supabase_user_storage_buckets: list[str]
+
+    @property
+    def openai_configured(self) -> bool:
+        return bool(self.openai_api_key)
+
+    @property
+    def supabase_auth_configured(self) -> bool:
+        return bool(self.supabase_url and self.supabase_anon_key)
+
+    @property
+    def supabase_admin_configured(self) -> bool:
+        return bool(self.supabase_url and self.supabase_service_role_key)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings(
+        environment=os.getenv("ENVIRONMENT", "development").strip().lower(),
+        openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+        require_api_auth=_truthy(os.getenv("REQUIRE_API_AUTH", "true"), default=True),
+        supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
+        supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", "").strip(),
+        supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+        cors_origins=_csv(os.getenv("CORS_ORIGINS", "*"), default=["*"]),
+        cors_allow_credentials=_truthy(os.getenv("CORS_ALLOW_CREDENTIALS", "false")),
+        supabase_account_cleanup_tables=_csv(
+            os.getenv(
+                "SUPABASE_ACCOUNT_CLEANUP_TABLES",
+                "feeds,feed_items,photos,analyses,captions,schedules,notifications,usage_logs",
+            ),
+            default=[],
+        ),
+        supabase_user_storage_buckets=_csv(
+            os.getenv("SUPABASE_USER_STORAGE_BUCKETS", "photos,feeds,avatars"),
+            default=["photos", "feeds", "avatars"],
+        ),
+    )

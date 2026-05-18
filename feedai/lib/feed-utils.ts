@@ -141,7 +141,7 @@ export function formatPublicationOrder(photos: FeedPhoto[], variant: FeedVariant
   });
 
   return [
-    'Ordre de publication FeedAI',
+    'Ordre de publication FeedAI Studio',
     '─────────────────────────',
     ...lines,
     '',

@@ -116,7 +116,7 @@ export function LaunchLanding() {
       <Animated.View style={logoStyle}>
         <FeedAILogo variant="grid" size="landing" />
       </Animated.View>
-      <Text style={styles.title}>FeedAI</Text>
+      <Text style={styles.title}>FeedAI Studio</Text>
       <Text style={styles.subtitle}>Ton feed Instagram, stylisé</Text>
     </View>
   );

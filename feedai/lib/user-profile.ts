@@ -50,7 +50,7 @@ function getProviderLabel(user: User): string | null {
 }
 
 function initialsFrom(name: string | null, email: string | null): string {
-  const source = name || email?.split('@')[0] || 'FeedAI';
+  const source = name || email?.split('@')[0] || 'FeedAI Studio';
   const parts = source
     .replace(/[._-]+/g, ' ')
     .split(/\s+/)

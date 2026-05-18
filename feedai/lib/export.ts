@@ -162,7 +162,7 @@ export async function exportFeedZip(
 
   await Sharing.shareAsync(zipFile.uri, {
     mimeType: 'application/zip',
-    dialogTitle: 'Exporter le feed FeedAI',
+    dialogTitle: 'Exporter le feed FeedAI Studio',
   });
 }
 

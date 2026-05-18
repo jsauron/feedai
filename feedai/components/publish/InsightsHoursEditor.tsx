@@ -105,7 +105,7 @@ export function InsightsHoursEditor({
             Heures préremplies selon les créneaux types pour {audienceLabel} (fuseau{' '}
             {audienceTzLabel}). Ajuste-les si tes Insights Instagram diffèrent.{' '}
             {convertsTz
-              ? `FeedAI les convertit automatiquement en ${deviceTzLabel} (${deviceTz}) pour tes rappels.`
+              ? `FeedAI Studio les convertit automatiquement en ${deviceTzLabel} (${deviceTz}) pour tes rappels.`
               : `Tes rappels utilisent le même fuseau (${deviceTzLabel}).`}
           </Text>
 

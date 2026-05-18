@@ -76,7 +76,7 @@ export default function ExportScreen() {
 
         <View style={styles.watermarkRow}>
           <View style={styles.watermarkText}>
-            <Text style={styles.watermarkLabel}>Watermark FeedAI</Text>
+            <Text style={styles.watermarkLabel}>Watermark FeedAI Studio</Text>
             <Text style={styles.watermarkHint}>
               Ajoute le préfixe « feedai- » aux fichiers du ZIP exporté.
             </Text>

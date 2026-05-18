@@ -88,10 +88,10 @@ export function getNotificationBlockedMessage(state: NotificationPermissionState
     return 'Les notifications locales ne fonctionnent pas sur le simulateur iOS. Teste sur un iPhone ou Android physique.';
   }
   if (state.isExpoGo) {
-    return 'Dans Expo Go, autorise les notifications pour l’application « Expo Go » dans Réglages → Notifications (pas « FeedAI »). Les rappels de publication sont des notifications locales : elles marchent sur téléphone réel, pas sur simulateur iOS. Pour une app autonome, crée un build EAS (development build).';
+    return 'Dans Expo Go, autorise les notifications pour l’application « Expo Go » dans Réglages → Notifications (pas « FeedAI Studio »). Les rappels de publication sont des notifications locales : elles marchent sur téléphone réel, pas sur simulateur iOS. Pour une app autonome, crée un build EAS (development build).';
   }
   if (!state.canAskAgain) {
-    return 'Les notifications sont désactivées pour FeedAI. Ouvre Réglages → Notifications → FeedAI et active « Autoriser les notifications ».';
+    return 'Les notifications sont désactivées pour FeedAI Studio. Ouvre Réglages → Notifications → FeedAI Studio et active « Autoriser les notifications ».';
   }
   return 'Autorise les notifications pour recevoir les rappels de publication (1 h avant et à l’heure prévue).';
 }
@@ -158,14 +158,14 @@ export async function schedulePublicationReminders(
   let reminderNotificationId: string | null = null;
   if (reminderAt.getTime() >= minAt) {
     reminderNotificationId = await scheduleLocalPush(
-      `FeedAI — Publication ${publicationIndex + 1} (${label}) dans 1 h`,
+      `FeedAI Studio — Publication ${publicationIndex + 1} (${label}) dans 1 h`,
       `Prévu à ${pubLabel}. Prépare ta légende et tes visuels.`,
       reminderAt,
     );
   }
 
   const publicationNotificationId = await scheduleLocalPush(
-    `FeedAI — C’est l’heure · publication ${publicationIndex + 1}`,
+    `FeedAI Studio — C’est l’heure · publication ${publicationIndex + 1}`,
     `${isCarousel ? 'Carrousel' : 'Photo'} · publie maintenant sur Instagram (${pubLabel}).`,
     publicationAt,
   );

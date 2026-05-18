@@ -53,7 +53,7 @@ export default function HomeScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
-        <Text style={styles.kicker}>FeedAI</Text>
+        <Text style={styles.kicker}>FeedAI Studio</Text>
         <Text style={styles.title}>Ton feed, en harmonie</Text>
 
         <View style={styles.steps}>

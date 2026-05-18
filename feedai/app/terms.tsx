@@ -16,7 +16,7 @@ export default function TermsScreen() {
 
         <Section
           title="Objet du service"
-          body="FeedAI aide à organiser un feed Instagram harmonieux (import, analyse, suggestions, légendes, planning). FeedAI ne publie pas automatiquement sur Instagram."
+          body="FeedAI Studio aide à organiser un feed Instagram harmonieux (import, analyse, suggestions, légendes, planning). FeedAI Studio ne publie pas automatiquement sur Instagram."
         />
         <Section
           title="Compte utilisateur"

@@ -133,7 +133,7 @@ export default function ProfileScreen() {
   const confirmDeleteAccount = () => {
     Alert.alert(
       'Supprimer mon compte ?',
-      'Cette action est définitive: suppression des données FeedAI, projets, analyses et sessions.',
+      'Cette action est définitive: suppression des données FeedAI Studio, projets, analyses et sessions.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -193,7 +193,7 @@ export default function ProfileScreen() {
     if (!accountUser?.id || !hasCustomAvatar) return;
     Alert.alert(
       'Revenir à la photo du compte ?',
-      'La photo choisie dans FeedAI sera retirée. Si ton provider connecté fournit une photo, elle sera à nouveau affichée.',
+      'La photo choisie dans FeedAI Studio sera retirée. Si ton provider connecté fournit une photo, elle sera à nouveau affichée.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -219,7 +219,7 @@ export default function ProfileScreen() {
               <ProfileAvatar uri={account.avatarUrl} initials={account.initials} />
               <View style={styles.accountCopy}>
                 <Text style={styles.accountName}>
-                  {account.displayName ?? account.email ?? 'Compte FeedAI'}
+                  {account.displayName ?? account.email ?? 'Compte FeedAI Studio'}
                 </Text>
                 {account.email ? <Text style={styles.email}>{account.email}</Text> : null}
                 {account.providerLabel ? (
@@ -300,7 +300,7 @@ export default function ProfileScreen() {
                   <View style={styles.settingsCopy}>
                     <Text style={styles.settingsTitle}>Emails marketing</Text>
                     <Text style={styles.settingsHint}>
-                      Nouveautés, conseils et offres FeedAI (optionnel, désactivable à tout moment).
+                      Nouveautés, conseils et offres FeedAI Studio (optionnel, désactivable à tout moment).
                     </Text>
                   </View>
                   <Switch

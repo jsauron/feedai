@@ -150,7 +150,7 @@ export function GradeIntensityPanel({
                     ? 'Original galerie'
                     : compact
                       ? 'Maintenir pour original'
-                      : 'Retouche FeedAI · maintenir = aperçu rapide'}
+                      : 'Retouche FeedAI Studio · maintenir = aperçu rapide'}
                 </Text>
               </View>
             ) : null}

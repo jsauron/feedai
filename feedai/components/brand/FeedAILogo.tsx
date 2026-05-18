@@ -25,7 +25,7 @@ export function FeedAILogo({ size = 'lg', variant = 'full' }: Props) {
           source={GRID_MARK}
           style={[styles.gridMark, gridStyle]}
           contentFit="contain"
-          accessibilityLabel="FeedAI"
+          accessibilityLabel="FeedAI Studio"
         />
       ) : null}
       {showWordmark ? (
@@ -36,7 +36,7 @@ export function FeedAILogo({ size = 'lg', variant = 'full' }: Props) {
             size === 'lg' ? styles.wordmarkImageLg : styles.wordmarkImageSm,
           ]}
           contentFit="contain"
-          accessibilityLabel="FeedAI"
+          accessibilityLabel="FeedAI Studio"
         />
       ) : null}
       {(size === 'lg' || size === 'landing') && variant === 'full' ? (

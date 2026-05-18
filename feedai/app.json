@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FeedAI",
+    "name": "FeedAI Studio",
     "slug": "feedai",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,10 +21,10 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSPhotoLibraryUsageDescription": "FeedAI a besoin d’accéder à ta photothèque pour importer tes images et composer ton feed.",
-        "NSPhotoLibraryAddUsageDescription": "FeedAI peut enregistrer tes exports stylisés dans ta photothèque si tu le demandes.",
-        "NSCameraUsageDescription": "FeedAI peut utiliser la caméra uniquement si tu choisis d’ajouter une photo en direct.",
-        "NSUserNotificationsUsageDescription": "FeedAI utilise les notifications locales pour te rappeler tes créneaux de publication."
+        "NSPhotoLibraryUsageDescription": "FeedAI Studio a besoin d’accéder à ta photothèque pour importer tes images et composer ton feed.",
+        "NSPhotoLibraryAddUsageDescription": "FeedAI Studio peut enregistrer tes exports stylisés dans ta photothèque si tu le demandes.",
+        "NSCameraUsageDescription": "FeedAI Studio peut utiliser la caméra uniquement si tu choisis d’ajouter une photo en direct.",
+        "NSUserNotificationsUsageDescription": "FeedAI Studio utilise les notifications locales pour te rappeler tes créneaux de publication."
       }
     },
     "android": {
@@ -51,7 +51,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FeedAI accède à vos photos pour sélectionner et styliser votre feed Instagram."
+          "photosPermission": "FeedAI Studio accède à vos photos pour sélectionner et styliser votre feed Instagram."
         }
       ],
       [

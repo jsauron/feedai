@@ -58,7 +58,7 @@ import type { FeedSlot } from '@/stores/feedStore';
 import { useFeedStore } from '@/stores/feedStore';
 
 const GUIDE_STEPS = [
-  'FeedAI génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
+  'FeedAI Studio génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
   '« Ouvrir dans Instagram » copie la légende puis ouvre la feuille de partage.',
   'Coche chaque publication une fois qu’elle est en ligne.',
   `Rappels optionnels : ${REMINDER_HOURS_BEFORE_PUBLICATION} h avant + à l’heure exacte quand le toggle est activé.`,
@@ -571,7 +571,7 @@ export default function PublishGuideScreen() {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.sub}>
-          FeedAI planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque
+          FeedAI Studio planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque
           créneau à tout moment.
         </Text>
 
@@ -598,7 +598,7 @@ export default function PublishGuideScreen() {
             </Text>
             <View style={styles.previewBubble}>
               <Text style={styles.previewNotifTitle}>
-                FeedAI - Publication {previewIndex} ({previewKind}) dans 1 h
+                FeedAI Studio - Publication {previewIndex} ({previewKind}) dans 1 h
               </Text>
               <Text style={styles.previewNotifBody}>
                 Prévu à {formatScheduleFr(previewPublicationAt)}. Prépare ta légende et tes visuels.
@@ -607,7 +607,7 @@ export default function PublishGuideScreen() {
             </View>
             <View style={styles.previewBubble}>
               <Text style={styles.previewNotifTitle}>
-                FeedAI - C&apos;est l&apos;heure - publication {previewIndex}
+                FeedAI Studio - C&apos;est l&apos;heure - publication {previewIndex}
               </Text>
               <Text style={styles.previewNotifBody}>
                 {nextPub?.isCarousel ? 'Carrousel' : 'Photo'} - publie maintenant sur Instagram (

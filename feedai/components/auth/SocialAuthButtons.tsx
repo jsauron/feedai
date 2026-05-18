@@ -36,7 +36,7 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
       <View style={styles.hintBox}>
         <Text style={styles.hintTitle}>Configuration requise</Text>
         <Text style={styles.hintBody}>
-          Supabase n&apos;est pas configuré. La connexion cloud est obligatoire pour utiliser FeedAI en
+          Supabase n&apos;est pas configuré. La connexion cloud est obligatoire pour utiliser FeedAI Studio en
           production.
         </Text>
       </View>

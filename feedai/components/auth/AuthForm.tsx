@@ -185,7 +185,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
             <ConsentRow
               checked={marketingConsent}
               onPress={() => setMarketingConsent((v) => !v)}
-              label="J’accepte de recevoir les emails FeedAI (optionnel)."
+              label="J’accepte de recevoir les emails FeedAI Studio (optionnel)."
             />
             <View style={styles.legalLinks}>
               <Pressable onPress={() => router.push('/terms' as never)}>

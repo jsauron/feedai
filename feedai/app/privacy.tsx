@@ -16,7 +16,7 @@ export default function PrivacyScreen() {
 
         <Section
           title="Données collectées"
-          body="FeedAI peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication, consentement marketing et métadonnées techniques minimales (version app, dernière activité)."
+          body="FeedAI Studio peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication, consentement marketing et métadonnées techniques minimales (version app, dernière activité)."
         />
         <Section
           title="Finalités"

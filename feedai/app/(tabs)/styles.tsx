@@ -102,7 +102,7 @@ export default function StylesScreen() {
 
         {showRecommendation ? (
           <View style={styles.recoCard}>
-            <Text style={styles.recoLabel}>Suggestion FeedAI</Text>
+            <Text style={styles.recoLabel}>Suggestion FeedAI Studio</Text>
             <Text style={styles.recoValue}>
               {getStyleById(recommendedStyleId)?.emoji} {getStyleById(recommendedStyleId)?.name}
             </Text>

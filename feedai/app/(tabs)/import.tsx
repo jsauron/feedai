@@ -43,7 +43,7 @@ export default function ImportScreen() {
     if (photos.length === 0 || isCompressing) return;
     Alert.alert(
       'Vider la grille ?',
-      'Les photos seront retirées de la sélection FeedAI (elles restent dans ta galerie).',
+      'Les photos seront retirées de la sélection FeedAI Studio (elles restent dans ta galerie).',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -60,7 +60,7 @@ export default function ImportScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Importer</Text>
         <Text style={styles.sub}>
-          Choisis tes photos depuis la galerie. FeedAI les prépare localement avant l’analyse.
+          Choisis tes photos depuis la galerie. FeedAI Studio les prépare localement avant l’analyse.
         </Text>
         {!uploadsEnabled ? (
           <Text style={styles.warnText}>Les imports sont temporairement désactivés.</Text>

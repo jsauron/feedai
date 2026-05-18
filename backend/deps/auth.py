@@ -19,7 +19,7 @@ def _auth_required() -> bool:
     return get_settings().require_api_auth
 
 
-async def fetch_supabase_user(token: str) -> Optional[dict[str, Any]]:
+async def fetch_supabase_user(token: str) -> Optional[dict[str, Any] | bool]:
     settings = get_settings()
     if not settings.supabase_auth_configured:
         logger.warning("REQUIRE_API_AUTH actif mais SUPABASE_URL / SUPABASE_ANON_KEY manquants")

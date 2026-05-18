@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import logging
-import os
 
-from openai import AsyncOpenAI
+from core.config import get_settings
+from services.openai_client import create_openai_client
 
 logger = logging.getLogger(__name__)
 
 
 async def check_openai_connection() -> dict:
-    key = os.getenv("OPENAI_API_KEY", "").strip()
+    key = get_settings().openai_api_key
     if not key:
         return {
             "ok": False,
@@ -25,7 +25,7 @@ async def check_openai_connection() -> dict:
         }
 
     try:
-        client = AsyncOpenAI(api_key=key)
+        client = create_openai_client(api_key=key, timeout=15.0)
         await client.models.list()
         return {
             "ok": True,

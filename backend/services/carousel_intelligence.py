@@ -5,10 +5,9 @@ import logging
 import os
 from typing import Iterable
 
-from openai import AsyncOpenAI
-
 from models.feed import FeedPhotoInput, FeedSlot
 from services.feed_prompts import CAROUSEL_SYSTEM_PROMPT
+from services.openai_client import create_openai_client
 from services.photo_clustering import INSTAGRAM_CAROUSEL_MAX, _build_slot, _split_carousel_chunks
 
 logger = logging.getLogger("feedai.carousel")
@@ -87,7 +86,7 @@ async def refine_carousels_with_ai(
     }
 
     try:
-        client = AsyncOpenAI(api_key=api_key)
+        client = create_openai_client(api_key=api_key)
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[

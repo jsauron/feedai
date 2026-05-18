@@ -103,10 +103,10 @@ async def _advise_preset_with_ai_async(
     try:
         import json
 
-        from openai import AsyncOpenAI
+        from services.openai_client import create_openai_client
 
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
-        client = AsyncOpenAI(api_key=api_key)
+        client = create_openai_client(api_key=api_key)
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[

@@ -11,6 +11,7 @@ Spécification produit : [`CURSOR_PROMPT_FEEDAI.md`](./CURSOR_PROMPT_FEEDAI.md)
 insta_app/
 ├── backend/                 # API FastAPI (Python)
 │   ├── main.py              # Point d'entrée + CORS + /health
+│   ├── core/                # Configuration env centralisée
 │   ├── routers/
 │   │   ├── analyze.py       # POST /api/analyze
 │   │   └── feed.py          # POST /api/generate-feed

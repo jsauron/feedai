@@ -144,7 +144,17 @@ Pour un build EAS/TestFlight, ajoute aussi la variable dans EAS Secrets ou dans 
 eas secret:create --scope project --name EXPO_PUBLIC_API_BASE_URL --value https://feedai-backend.onrender.com
 ```
 
-Les variables `EXPO_PUBLIC_*` sont embarquees cote app. Ne jamais y mettre `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`.
+Variables EAS/Expo exactes a configurer pour TestFlight/App Store :
+
+```text
+EXPO_PUBLIC_API_BASE_URL=https://feedai-backend.onrender.com
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+EXPO_PUBLIC_PRIVACY_POLICY_URL=https://feedai.app/privacy
+EXPO_PUBLIC_TERMS_URL=https://feedai.app/terms
+```
+
+Les variables `EXPO_PUBLIC_*` sont embarquees cote app. C'est normal pour `SUPABASE_ANON_KEY`, mais ne jamais y mettre `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## 6. Checklist avant production
 

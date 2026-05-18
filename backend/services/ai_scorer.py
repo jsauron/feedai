@@ -7,14 +7,12 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-import os
-
-from openai import AsyncOpenAI
 
 SCORING_TIMEOUT_SEC = 45.0
 
 from services.feed_prompts import SCORING_SYSTEM_PROMPT, build_scoring_user_message
 from services.image_tokens import resize_for_openai
+from services.openai_client import create_openai_client
 
 
 async def score_with_openai(
@@ -22,7 +20,7 @@ async def score_with_openai(
     style_id: str = "natural_editorial",
     artistic_direction: str = "",
 ) -> dict:
-    client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+    client = create_openai_client(timeout=SCORING_TIMEOUT_SEC)
     compact = resize_for_openai(image_bytes)
     b64 = base64.b64encode(compact).decode("utf-8")
     response = await asyncio.wait_for(

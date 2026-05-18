@@ -10,10 +10,9 @@ import logging
 import os
 from typing import Iterable
 
-from openai import AsyncOpenAI
-
 from models.feed import FeedPhotoInput, FeedSlot
 from services.feed_prompts import CURATE_FEED_SYSTEM_PROMPT, build_curate_user_payload
+from services.openai_client import create_openai_client
 from services.photo_selection import filter_usable_photos
 from services.score_normalize import feed_rhythm_bucket
 
@@ -188,7 +187,7 @@ async def curate_slots(
         )
 
     try:
-        client = AsyncOpenAI(api_key=api_key)
+        client = create_openai_client(api_key=api_key)
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[

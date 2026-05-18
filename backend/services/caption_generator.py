@@ -69,10 +69,9 @@ async def generate_captions(
     )
 
     try:
-        import os
-        from openai import AsyncOpenAI
+        from services.openai_client import create_openai_client
 
-        client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        client = create_openai_client()
         response = await client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[

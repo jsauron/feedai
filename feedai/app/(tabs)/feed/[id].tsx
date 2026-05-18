@@ -601,18 +601,20 @@ export default function FeedDetailScreen() {
               />
             ))}
           </View>
-          <Button
-            title={
-              batchCaptionsLoading
-                ? t('feed_generating', { progress: batchCaptionProgress ?? '' })
-                : missingCaptionSlots > 0
-                  ? t('feed_generateMissingCaptions', { count: missingCaptionSlots })
-                  : t('feed_allCaptionsCached')
-            }
-            variant="ghost"
-            disabled={batchCaptionsLoading || missingCaptionSlots === 0}
-            onPress={() => void runBatchCaptions()}
-          />
+          {missingCaptionSlots > 0 || batchCaptionsLoading ? (
+            <Button
+              title={
+                batchCaptionsLoading
+                  ? t('feed_generating', { progress: batchCaptionProgress ?? '' })
+                  : t('feed_generateMissingCaptions', { count: missingCaptionSlots })
+              }
+              variant="ghost"
+              disabled={batchCaptionsLoading}
+              onPress={() => void runBatchCaptions()}
+            />
+          ) : (
+            <Text style={styles.captionReadyHint}>{t('feed_captionsReadyHint')}</Text>
+          )}
           {batchCaptionsLoading ? (
             <ActivityIndicator color={theme.accent.primary} style={styles.batchSpinner} />
           ) : null}
@@ -861,6 +863,12 @@ const styles = StyleSheet.create({
   },
   captionOptionButtonText: {
     fontSize: 13,
+  },
+  captionReadyHint: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    color: theme.text.muted,
   },
   batchSpinner: {
     alignSelf: 'flex-start',

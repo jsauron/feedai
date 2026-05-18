@@ -374,15 +374,15 @@ def apply_professional_retouch(
         arr = np.asarray(rgb, dtype=np.float32) / 255.0
 
         lut = load_style_lut(style_id, preset, strength)
-        graded = apply_3d_lut(arr, lut)
-        graded = apply_post_lut_exposure(graded, traits)
-        graded = apply_skin_tone_protection(arr, graded, strength=0.5)
-        graded = blend_images(arr, graded, amount)
+        full_grade = apply_3d_lut(arr, lut)
+        full_grade = apply_post_lut_exposure(full_grade, traits)
+        full_grade = apply_skin_tone_protection(arr, full_grade, strength=0.5)
 
         if use_mono:
-            graded = _editorial_monochrome_from_graded(graded, preset, strength)
+            full_grade = _editorial_monochrome_from_graded(full_grade, preset, strength)
 
-        graded = _finish_grade(graded, preset, strength, seed=seed)
+        full_grade = _finish_grade(full_grade, preset, strength, seed=seed)
+        graded = blend_images(arr, full_grade, amount)
         out_img = Image.fromarray((graded * 255.0).astype(np.uint8), mode="RGB")
 
         buf = io.BytesIO()

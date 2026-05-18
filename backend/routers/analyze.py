@@ -21,7 +21,12 @@ from services.image_validation import (
     validate_image_bytes,
 )
 from services.score_normalize import normalize_scores
-from services.usage_limits import RateLimitExceeded, check_analyze_rate_limit, client_ip
+from services.usage_limits import (
+    RateLimitExceeded,
+    check_analyze_rate_limit,
+    check_preview_rate_limit,
+    client_ip,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -196,14 +201,20 @@ async def analyze_photos(
 
 @router.post("/api/preview-grade")
 async def preview_grade(
+    request: Request,
     photo: UploadFile = File(...),
     style_id: str = Form("natural_editorial"),
     grade_intensity: float = Form(0.85),
-    _user: Optional[str] = Depends(require_api_user),
+    user_id: Optional[str] = Depends(require_api_user),
 ):
     """Aperçu rapide retouche (1 photo) pour le curseur d'intensité mobile."""
     if not _is_image_upload(photo):
         raise HTTPException(status_code=400, detail="Fichier image requis")
+
+    try:
+        check_preview_rate_limit(f"user:{user_id}" if user_id else client_ip(request))
+    except RateLimitExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
 
     raw = await photo.read()
     raw = validate_image_bytes(raw, max_bytes=8 * 1024 * 1024)

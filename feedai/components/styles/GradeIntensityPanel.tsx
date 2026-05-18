@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import * as ImageManipulator from 'expo-image-manipulator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,9 +10,8 @@ import {
 import Slider from '@react-native-community/slider';
 
 import { theme } from '@/constants/theme';
-import { previewGrade } from '@/lib/api';
-import { saveGradedImageBase64 } from '@/lib/graded-storage';
 import { useTranslation } from '@/lib/language';
+import { getCachedStylePreview, getStylePreview } from '@/lib/style-preview-cache';
 
 type Props = {
   styleId: string;
@@ -24,10 +22,6 @@ type Props = {
   compact?: boolean;
 };
 
-function previewCacheId(styleId: string, intensity: number): string {
-  return `preview-${styleId}-${Math.round(intensity * 100)}`;
-}
-
 export function GradeIntensityPanel({
   styleId,
   previewSourceUri,
@@ -37,31 +31,41 @@ export function GradeIntensityPanel({
 }: Props) {
   const { t } = useTranslation();
   const [showOriginal, setShowOriginal] = useState(false);
+  const [draftIntensity, setDraftIntensity] = useState(intensity);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestId = useRef(0);
+  const sourceStyleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setDraftIntensity(intensity);
+  }, [intensity]);
 
   const fetchPreview = useCallback(
     async (sourceUri: string, style: string, value: number) => {
       const id = ++requestId.current;
+      const cached = getCachedStylePreview({
+        sourceUri,
+        styleId: style,
+        gradeIntensity: value,
+      });
+      if (cached) {
+        setPreviewUri(cached);
+        setPreviewError(null);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setPreviewError(null);
       try {
-        const thumb = await ImageManipulator.manipulateAsync(
+        const uri = await getStylePreview({
           sourceUri,
-          [{ resize: { width: 720 } }],
-          { compress: 0.82, format: ImageManipulator.SaveFormat.JPEG },
-        );
-        const b64 = await previewGrade({
-          uri: thumb.uri,
           styleId: style,
           gradeIntensity: value,
         });
         if (id !== requestId.current) return;
-        const cacheId = previewCacheId(style, value);
-        const uri = await saveGradedImageBase64(b64, cacheId);
         setPreviewUri(uri);
       } catch (e) {
         if (id !== requestId.current) return;
@@ -80,12 +84,16 @@ export function GradeIntensityPanel({
       setPreviewError(null);
       return;
     }
-    setPreviewUri(null);
+    const sourceStyleKey = `${previewSourceUri}|${styleId}`;
+    if (sourceStyleRef.current !== sourceStyleKey) {
+      sourceStyleRef.current = sourceStyleKey;
+      setPreviewUri(null);
+    }
     setShowOriginal(false);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void fetchPreview(previewSourceUri, styleId, intensity);
-    }, 400);
+    }, 220);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -99,7 +107,7 @@ export function GradeIntensityPanel({
   const imageKey = showOriginal
     ? `before-${previewSourceUri ?? 'none'}`
     : `${styleId}-${Math.round(intensity * 100)}-${previewUri ?? 'pending'}`;
-  const percent = Math.round(intensity * 100);
+  const percent = Math.round(draftIntensity * 100);
 
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>
@@ -112,8 +120,9 @@ export function GradeIntensityPanel({
         minimumValue={0.35}
         maximumValue={1}
         step={0.05}
-        value={intensity}
-        onValueChange={onIntensityChange}
+        value={draftIntensity}
+        onValueChange={setDraftIntensity}
+        onSlidingComplete={onIntensityChange}
         minimumTrackTintColor={theme.accent.primary}
         maximumTrackTintColor={theme.border}
         thumbTintColor={theme.accent.secondary}

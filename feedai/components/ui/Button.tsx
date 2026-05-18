@@ -39,7 +39,13 @@ export function Button({
         onPress?.(e);
       }}
       {...rest}>
-      <Text style={[styles.label, variant === 'ghost' && styles.labelGhost, textStyle]}>{title}</Text>
+      <Text
+        style={[styles.label, variant === 'ghost' && styles.labelGhost, textStyle]}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.86}>
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -71,7 +77,10 @@ const styles = StyleSheet.create({
     color: theme.bg.primary,
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 16,
+    lineHeight: 20,
     textAlign: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   labelGhost: {
     color: theme.text.primary,

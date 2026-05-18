@@ -851,7 +851,7 @@ export default function PublishGuideScreen() {
                     {isManual ? (
                       <Text style={styles.manualBadge}>{t('publish_manualBadge')}</Text>
                     ) : publicationAt ? (
-                      <Text style={styles.autoBadge}>Auto</Text>
+                      <Text style={styles.autoBadge}>{t('publish_scheduledShort')}</Text>
                     ) : null}
                   </View>
                   <Text style={styles.rowSub}>
@@ -1213,6 +1213,7 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 14,
     color: theme.text.primary,
+    flexShrink: 1,
   },
   manualBadge: {
     fontFamily: 'DMSans_600SemiBold',
@@ -1223,6 +1224,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: theme.accent.muted,
+    flexShrink: 0,
   },
   autoBadge: {
     fontFamily: 'DMSans_600SemiBold',
@@ -1233,6 +1235,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: theme.success,
+    flexShrink: 0,
   },
   rowSub: {
     fontFamily: 'DMSans_400Regular',

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { getStyleById, VISUAL_STYLES } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import { useTranslation } from '@/lib/language';
+import { preloadStylePreviews } from '@/lib/style-preview-cache';
 import { getLocalizedStyleCopy } from '@/lib/style-copy';
 import { useFeedStore } from '@/stores/feedStore';
 import { usePhotoStore } from '@/stores/photoStore';
@@ -91,6 +92,20 @@ export default function StylesScreen() {
     return 'natural_editorial';
   }, [isReanalyze, reanalyzeFeed?.photos, selectedStyleId]);
   const showRecommendation = isReanalyze && Boolean(reanalyzeFeed?.photos.length);
+
+  useEffect(() => {
+    if (!previewUri) return;
+    const preferred = [
+      selectedStyleId,
+      recommendedStyleId,
+      'natural_editorial',
+      'soft_luxury',
+    ];
+    const id = setTimeout(() => {
+      preloadStylePreviews(previewUri, preferred, gradeIntensity);
+    }, 450);
+    return () => clearTimeout(id);
+  }, [gradeIntensity, previewUri, recommendedStyleId, selectedStyleId]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>

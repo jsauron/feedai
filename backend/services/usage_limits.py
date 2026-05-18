@@ -11,6 +11,7 @@ from threading import Lock
 _lock = Lock()
 _analyze_hits: dict[str, list[float]] = defaultdict(list)
 _caption_hits: dict[str, list[float]] = defaultdict(list)
+_preview_hits: dict[str, list[float]] = defaultdict(list)
 _openai_day: str = ""
 _openai_count: int = 0
 
@@ -83,6 +84,19 @@ def check_captions_rate_limit(ip: str) -> None:
         max_requests=max_requests,
         window_sec=window_sec,
         label="de légendes",
+    )
+
+
+def check_preview_rate_limit(ip: str) -> None:
+    """Aperçus style/intensité. 0 = illimité, utile en dev local."""
+    max_requests = _env_int("PREVIEW_MAX_REQUESTS_PER_HOUR", 0)
+    window_sec = _env_int("PREVIEW_RATE_LIMIT_WINDOW_SEC", 3600)
+    _rate_limit(
+        _preview_hits,
+        ip,
+        max_requests=max_requests,
+        window_sec=window_sec,
+        label="d'aperçu",
     )
 
 

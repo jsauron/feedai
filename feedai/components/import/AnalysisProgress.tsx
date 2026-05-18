@@ -56,12 +56,12 @@ function buildStatusLine(
 function computeProgressFraction(progress: PipelineProgressUpdate, stepCount: number): number {
   const analyzeWeight = 0.72;
   if (progress.step === 0 && progress.batchTotal && progress.batchTotal > 0) {
-    const batchDone = (progress.batchIndex ?? 1) - 1;
-    const inBatch =
-      progress.photoTotal && progress.photoTotal > 0
-        ? (progress.photosProcessed ?? 0) / progress.photoTotal / progress.batchTotal
-        : 0;
-    return Math.min(0.95, (batchDone / progress.batchTotal + inBatch) * analyzeWeight);
+    const processed = progress.photosProcessed ?? 0;
+    const photoTotal = progress.photoTotal && progress.photoTotal > 0 ? progress.photoTotal : 1;
+    const batchStart = Math.max(0, (progress.batchIndex ?? 1) - 1);
+    const batchFloor = batchStart / progress.batchTotal;
+    const processedFraction = Math.max(batchFloor, processed / photoTotal);
+    return Math.min(0.95, processedFraction * analyzeWeight);
   }
   const base = (progress.step + 1) / stepCount;
   if (progress.step === 4 && progress.photoTotal) {
@@ -69,6 +69,13 @@ function computeProgressFraction(progress: PipelineProgressUpdate, stepCount: nu
     return Math.min(0.99, (progress.step / stepCount) + savePart);
   }
   return base;
+}
+
+function computeVisualStep(progress: PipelineProgressUpdate, progressFraction: number): number {
+  if (progress.step > 0) return progress.step;
+  if (progressFraction >= 0.56) return 2;
+  if (progressFraction >= 0.28) return 1;
+  return 0;
 }
 
 export function AnalysisProgress({
@@ -136,7 +143,8 @@ export function AnalysisProgress({
   }, [running, error, progress.step, photoCount, remainingSec, t]);
 
   const statusLine = buildStatusLine(progress, photoCount, t);
-  const activeStep = Math.min(displayStep, steps.length - 1);
+  const visualStep = Math.max(displayStep, computeVisualStep(progress, progressFraction));
+  const activeStep = Math.min(visualStep, steps.length - 1);
 
   return (
     <View style={styles.wrap}>

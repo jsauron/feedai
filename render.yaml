@@ -31,9 +31,13 @@ services:
         value: "120"
       - key: CAPTIONS_MAX_REQUESTS_PER_HOUR
         value: "80"
+      - key: PREVIEW_MAX_REQUESTS_PER_HOUR
+        value: "240"
       - key: ANALYZE_RATE_LIMIT_WINDOW_SEC
         value: "3600"
       - key: CAPTIONS_RATE_LIMIT_WINDOW_SEC
+        value: "3600"
+      - key: PREVIEW_RATE_LIMIT_WINDOW_SEC
         value: "3600"
       - key: ANALYZE_CONCURRENCY
         value: "2"

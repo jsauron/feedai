@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import { saveSlotPhotosToLibrary, shareForInstagram, shareSlotPhotos } from '@/lib/export';
 import { getPhotosForSlot } from '@/lib/feed-utils';
 import { joinCaptionAndHashtags } from '@/lib/hashtag-format';
+import { translate, useLanguageStore, type TranslationKey } from '@/lib/language';
 import type { FeedPhoto, FeedSlot } from '@/stores/feedStore';
 
 export type OpenInInstagramResult = {
@@ -12,31 +13,46 @@ export type OpenInInstagramResult = {
   isCarousel: boolean;
 };
 
+function t(key: TranslationKey, params?: Record<string, string | number | boolean>): string {
+  return translate(useLanguageStore.getState().language, key, params);
+}
+
 function carouselPrepMessage(savedCount: number, captionCopied: boolean): string {
   const lines = [
     captionCopied
-      ? 'Légende copiée dans le presse-papiers — colle-la dans Instagram.'
-      : 'Génère une légende depuis la publication dans ton feed pour la copier automatiquement.',
+      ? t('instagram_carouselCaptionCopied')
+      : t('instagram_carouselNoCaption'),
     '',
-    `${savedCount} photo${savedCount > 1 ? 's' : ''} enregistrée${savedCount > 1 ? 's' : ''} dans la galerie.`,
-    'Dans Instagram : Nouvelle publication → Carrousel → sélectionne les images dans l’ordre (du plus ancien au plus récent dans ta série).',
+    t('instagram_carouselSaved', {
+      count: savedCount,
+      plural: savedCount > 1 ? 's' : '',
+    }),
+    t('instagram_carouselInstructions'),
     '',
-    'Tu peux aussi utiliser la feuille de partage ci-dessous, une image à la fois, dans le même brouillon.',
+    t('instagram_carouselShareHint'),
   ];
   return lines.join('\n');
 }
 
 function singlePostHint(captionCopied: boolean): string {
   if (captionCopied) {
-    return 'Légende copiée — colle-la dans Instagram après avoir choisi la photo, puis appuie sur Publier.';
+    return t('instagram_singleCopiedHint');
   }
-  return 'Choisis Instagram dans la feuille de partage, ajoute ta légende, puis publie.';
+  return t('instagram_singleNoCaptionHint');
 }
 
 async function confirmCarouselPrep(savedCount: number, captionCopied: boolean): Promise<void> {
   return new Promise((resolve) => {
-    Alert.alert('Préparer le carrousel', carouselPrepMessage(savedCount, captionCopied), [
-      { text: 'Continuer', onPress: () => resolve() },
+    Alert.alert(t('instagram_carouselTitle'), carouselPrepMessage(savedCount, captionCopied), [
+      { text: t('common_continue'), onPress: () => resolve() },
+    ]);
+  });
+}
+
+async function confirmSingleShare(captionCopied: boolean): Promise<void> {
+  return new Promise((resolve) => {
+    Alert.alert(t('instagram_openTitle'), singlePostHint(captionCopied), [
+      { text: t('common_continue'), onPress: () => resolve() },
     ]);
   });
 }
@@ -91,8 +107,8 @@ export async function openPublicationInInstagram(
   } else {
     const photo = getPhotosForSlot(photos, slot)[0];
     if (!photo) throw new Error('Photo introuvable.');
+    await confirmSingleShare(captionCopied);
     await shareForInstagram(photo, slotIndex);
-    Alert.alert('Ouvrir dans Instagram', singlePostHint(captionCopied));
   }
 
   return { captionCopied, savedCount, isCarousel };
@@ -100,9 +116,7 @@ export async function openPublicationInInstagram(
 
 export async function openPhotoInInstagram(photo: FeedPhoto, index: number): Promise<boolean> {
   const captionCopied = await copyPhotoCaption(photo);
+  await confirmSingleShare(captionCopied);
   await shareForInstagram(photo, index);
-  if (!captionCopied) {
-    Alert.alert('Ouvrir dans Instagram', singlePostHint(false));
-  }
   return captionCopied;
 }

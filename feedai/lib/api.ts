@@ -17,6 +17,7 @@ export const API_BASE =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? (__DEV__ ? 'http://localhost:8000' : DEFAULT_PROD_API_BASE);
 const BATCH_SIZE = 5;
 const REQUEST_TIMEOUT_MS = 90_000;
+const PREVIEW_TIMEOUT_MS = 35_000;
 const ANALYZE_TIMEOUT_MS = 150_000;
 const ANALYZE_TIMEOUT_RETRY_COUNT = 2;
 const ANALYZE_RETRY_BASE_DELAY_MS = 1_200;
@@ -256,6 +257,8 @@ export async function previewGrade(params: PreviewGradeParams): Promise<string> 
     `${API_BASE}/api/preview-grade`,
     { method: 'POST', body: form },
     'preview-grade',
+    undefined,
+    PREVIEW_TIMEOUT_MS,
   );
 
   if (!res.ok) {
@@ -740,9 +743,11 @@ export async function runFullPipeline(
   onProgress?: PipelineProgressCallback,
   options?: PipelineOptions,
 ): Promise<{ analyzed: FeedPhoto[]; variants: FeedVariant[]; warnings: string[] }> {
-  const health = await checkApiHealth();
-  if (!health.openaiOk && __DEV__) {
-    console.warn('[FeedAI] OpenAI non disponible:', health.openaiReason);
+  if (__DEV__) {
+    const health = await checkApiHealth();
+    if (!health.openaiOk) {
+      console.warn('[FeedAI] OpenAI non disponible:', health.openaiReason);
+    }
   }
   const { photos: analyzed, warnings } = await analyzePhotos(
     photos,

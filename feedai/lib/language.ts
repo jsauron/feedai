@@ -92,7 +92,7 @@ const fr = {
   common_back: 'Retour',
   common_close: 'Fermer',
   common_skip: 'Passer',
-  common_regenerate: 'Regénérer',
+  common_regenerate: 'Régénérer',
 
   tabs_import: 'Importer',
   tabs_styles: 'Styles',
@@ -106,7 +106,7 @@ const fr = {
   home_lastFeedReady:
     'Ton dernier feed est prêt. Ouvre-le pour éditer l’ordre, créer des carrousels et préparer la publication.',
   home_empty:
-    'Importe des photos, choisis un style, puis lance l’analyse IA. Utilise les onglets Importer et Styles en bas de l’écran.',
+    'Importe des photos, choisis un style, puis crée ton feed.',
   home_openFeed: 'Ouvrir ce feed',
   home_reapplyStyle: 'Ré-appliquer un style',
   home_newFeed: 'Nouveau feed',
@@ -114,7 +114,7 @@ const fr = {
 
   import_title: 'Importer',
   import_subtitle:
-    'Choisis tes photos depuis la galerie. FeedAI Studio les prépare avant l’analyse.',
+    'Choisis tes photos depuis la galerie.',
   import_disabledTitle: 'Import désactivé',
   import_disabledMessage: 'L’import est temporairement indisponible.',
   import_noPhotoTitle: 'Aucune photo',
@@ -143,18 +143,18 @@ const fr = {
   styles_title: 'Style visuel',
   styles_reapplyTitle: 'Ré-appliquer un style',
   styles_subtitle:
-    'Un preset = retouche, scoring et ambiance. Ajuste seulement l’intensité si tu veux un rendu plus discret ou plus marqué.',
+    'Choisis le rendu qui donnera le ton de ton feed.',
   styles_reapplySubtitle:
-    '{count} photo{plural} — choisis un preset et ajuste l’intensité avant de relancer le style.',
+    '{count} photo{plural} — choisis un rendu et ajuste l’intensité.',
   styles_feedMissingTitle: 'Feed introuvable',
   styles_feedMissingMessage: 'Ce feed n’existe plus sur cet appareil.',
   styles_missingPhotosTitle: 'Photos manquantes',
   styles_missingPhotosMessage: 'Importe des photos avant de choisir un style.',
   styles_recommendationLabel: 'Suggestion FeedAI Studio',
   styles_recommendationHint:
-    'Basé sur les photos de ce feed. Tu peux évidemment choisir un autre rendu.',
+    'Tu peux choisir un autre rendu.',
   styles_panelHint:
-    'Le style reste cohérent sur tout le feed, avec une adaptation photo par photo (lumière / contraste) pour chaque post.',
+    'L’intensité s’applique à tout le feed.',
   styles_generate: 'Générer mon feed ({count} photo{plural})',
   styles_reapplyButton: 'Ré-appliquer « {style} »',
 
@@ -176,11 +176,11 @@ const fr = {
   analyze_reanalyzeMode: 'Ré-analyse IA',
 
   progress_remaining: '~{value} restantes',
-  progress_failed: 'Échec de la connexion au serveur',
-  progress_batch: 'Lot {batch}/{total} · {done}/{photos} photos envoyées et analysées',
+  progress_failed: 'Connexion interrompue',
+  progress_batch: '{done}/{photos} photos prêtes',
   progress_saving: 'Enregistrement {current}/{total}',
   progress_hint:
-    'L’analyse peut prendre plusieurs minutes selon le nombre de photos et la connexion.',
+    'Tu peux laisser l’app ouverte pendant la création.',
   pipeline_step0: 'Analyse IA et classement visuel…',
   pipeline_step1: 'Sélection des meilleures…',
   pipeline_step2: 'Retouche lumière & couleurs…',
@@ -302,11 +302,11 @@ const fr = {
   feed_deletePhotoTitle: 'Suppression',
   feed_captionsTitle: 'Légendes',
   feed_allCaptionsCachedMessage:
-    'Toutes les publications ont déjà des légendes en cache.',
+    'Toutes les publications ont déjà des légendes prêtes.',
   feed_batchCaptionSuccess:
     '{count} photo{plural} mise{plural} à jour.{tagNote} Ouvre une publication pour copier.',
   feed_hashtagsIncluded: ' Hashtags ({mode}) inclus.',
-  feed_batchCaptionInterrupted: 'Génération batch interrompue.',
+  feed_batchCaptionInterrupted: 'Génération interrompue.',
   feed_deleteFeedTitle: 'Supprimer ce feed ?',
   feed_deleteFeedMessage:
     'Tu pourras en créer un nouveau depuis Importer. Cette action est irréversible.',
@@ -314,12 +314,12 @@ const fr = {
   feed_styleApplied: 'Style appliqué',
   feed_reapplyAdjust: 'Ré-appliquer ou ajuster',
   feed_hint:
-    'Grille 4:5 Instagram · carrousels rafale / GPS · disposition éditoriale · {summary}',
+    'Grille 4:5 · {summary}',
   feed_uniquePosts: 'posts uniques',
   feed_gridHintPickFirst: 'Échange : choisis la 1ʳᵉ photo à déplacer.',
   feed_gridHintPickSecond: 'Échange : choisis la 2ᵉ photo (emplacement cible).',
   feed_gridHintDefault:
-    'Maintiens puis glisse pour déplacer. Un espace surligné indique l’insertion, + indique l’ajout en carrousel, et la zone “Hors grille” retire une photo du feed.',
+    'Maintiens puis glisse pour réorganiser.',
   feed_cancelSwap: 'Annuler l’échange',
   feed_insightsSuffix: '— analyse détaillée sur chaque photo.',
   feed_publicationWord: 'publication{plural}',
@@ -334,10 +334,11 @@ const fr = {
   feed_hashtagDiscovery: 'Découverte',
   feed_generating: 'Génération… {progress}',
   feed_generateMissingCaptions: 'Générer les légendes manquantes ({count})',
-  feed_allCaptionsCached: 'Toutes les légendes sont en cache',
+  feed_allCaptionsCached: 'Légendes déjà prêtes',
+  feed_captionsReadyHint: 'Les légendes de ce feed sont déjà prêtes. Ouvre une publication pour les copier ou les modifier.',
   feed_addPhotos: 'Ajouter des photos',
   feed_limitReached: 'Limite atteinte ({count} photos)',
-  feed_publishPlan: 'Planifier mes publications Instagram',
+  feed_publishPlan: 'Planifier',
   feed_export: 'Exporter',
   feed_deleteFeedButton: 'Supprimer ce feed',
   feed_splitTitle: 'Scinder ce carrousel ?',
@@ -357,9 +358,9 @@ const fr = {
   feed_renamePlaceholder: 'Ex. Vacances Lisbonne',
   feed_offGridApplied: 'Hors grille · style appliqué',
   feed_offGridCount:
-    '{count} photo{plural} exclue{plural} — maintenir puis glisser vers la grille (carrousel ou emplacement), ou « Autoriser ».',
+    '{count} photo{plural} hors grille · glisse vers le feed ou autorise.',
   feed_offGridEmpty:
-    'Aucune photo exclue. Glisse une photo de la grille dans cette zone pour la sortir du feed.',
+    'Glisse ici les photos à garder hors du feed.',
   feed_releaseToExclude: 'Relâcher pour exclure',
   feed_excluded: 'Exclue',
   feed_authorizeInFeed: 'Autoriser dans le feed',
@@ -392,7 +393,7 @@ const fr = {
   add_noPhotoTitle: 'Aucune photo',
   add_noPhotoMessage: 'Ajoute au moins une image depuis la galerie.',
   add_header:
-    '{current} photo{plural} déjà dans le feed · jusqu’à {remaining} de plus. Seules les nouvelles images seront analysées et retouchées.',
+    '{current} photo{plural} dans le feed · encore {remaining} possible.',
   add_launching: 'Lancement de l’analyse…',
   add_analyze: 'Analyser {count} photo{plural}',
   add_choosePhotos: 'Choisir des photos',
@@ -406,8 +407,8 @@ const fr = {
   export_impossible: 'Export impossible.',
   export_summary:
     '{count} photo(s) — format portrait 4:5 (1080×1350) pour Instagram · variante {variant}.',
-  export_watermarkLabel: 'Watermark FeedAI Studio',
-  export_watermarkHint: 'Ajoute le préfixe « feedai- » aux fichiers du ZIP exporté.',
+  export_watermarkLabel: 'Nommer les exports FeedAI',
+  export_watermarkHint: 'Ajoute le préfixe « feedai- » aux fichiers.',
   export_zip: 'Exporter tout (ZIP)',
   export_copyOrder: 'Copier l’ordre de publication',
   export_orderCopied: 'Ordre copié dans le presse-papiers.',
@@ -417,6 +418,22 @@ const fr = {
   export_photoTitle: 'Photo {index}',
   export_score: 'Score {score}',
   export_openInstagram: 'Ouvrir dans Instagram',
+  instagram_openTitle: 'Ouvrir dans Instagram',
+  instagram_singleCopiedHint:
+    'Légende copiée. Choisis Instagram, puis colle-la avant de publier.',
+  instagram_singleNoCaptionHint:
+    'Choisis Instagram, ajoute ta légende, puis publie.',
+  instagram_carouselTitle: 'Préparer le carrousel',
+  instagram_carouselCaptionCopied:
+    'Légende copiée. Tu pourras la coller dans Instagram.',
+  instagram_carouselNoCaption:
+    'Tu peux ajouter une légende depuis le feed avant de partager.',
+  instagram_carouselSaved:
+    '{count} photo{plural} enregistrée{plural} dans la galerie.',
+  instagram_carouselInstructions:
+    'Dans Instagram, crée un carrousel et sélectionne les images dans l’ordre.',
+  instagram_carouselShareHint:
+    'La feuille de partage peut aussi aider image par image.',
   export_gallery: 'Galerie',
   export_photoSaved: 'Photo enregistrée.',
 
@@ -430,13 +447,13 @@ const fr = {
   viewer_save: 'Enregistrer',
   viewer_originalGallery: 'Original galerie',
   viewer_holdOriginal: 'Maintenir pour voir l’original',
-  viewer_reload: '↻ Regénérer',
+  viewer_reload: '↻ Régénérer',
   viewer_carouselCaptionHint:
-    'Une légende pour tout le carrousel — basée sur la 1ʳᵉ photo.',
+    'Une légende pour tout le carrousel.',
   viewer_noCompareHint:
-    'Avant/après indisponible sur ce feed — relance une analyse complète depuis Importer.',
+    'Avant/après indisponible sur ce feed.',
   viewer_hashtagTitle: 'Hashtags (optionnel)',
-  viewer_hashtagHint: 'Tags niche pour la découverte — pas un boost garanti.',
+  viewer_hashtagHint: 'Tags discrets pour la découverte.',
   viewer_copyCaption: 'Copier la légende',
   viewer_copyCaptionHashtags: 'Copier légende + hashtags',
   viewer_deleteFromFeed: 'Supprimer du feed',
@@ -469,12 +486,12 @@ const fr = {
   grade_strong: 'Fort',
   grade_unavailable: 'Aperçu indisponible pour le moment.',
   grade_holdOriginal: 'Maintenir pour original',
-  grade_holdCompare: 'Retouche FeedAI Studio · maintenir = aperçu rapide',
+  grade_holdCompare: 'Maintenir pour comparer',
   grade_loadingPreview: 'Calcul de l’aperçu…',
   grade_captionOriginal: 'Maintenir la photo pour voir l’original',
   grade_captionPreparing: 'Préparation de l’aperçu…',
   grade_captionUnavailable: 'L’aperçu est indisponible pour le moment.',
-  grade_noPreview: 'Importe des photos pour voir l’aperçu avant / après.',
+  grade_noPreview: 'Importe des photos pour voir l’aperçu.',
 
   legal_termsTitle: 'Conditions d’utilisation',
   legal_privacyTitle: 'Politique de confidentialité',
@@ -519,10 +536,10 @@ const fr = {
   splash_preparing: 'Préparation de ton studio photo',
 
   publish_intro:
-    'FeedAI Studio planifie automatiquement tes publications au meilleur rythme. Tu peux ajuster chaque créneau à tout moment.',
+    'Prépare ton calendrier de publication.',
   publish_remindersTitle: 'Rappels de publication',
   publish_remindersHint:
-    'Active ou coupe les notifications locales (1 h avant + à l’heure exacte) pour ce feed.',
+    'Active les rappels pour ce feed.',
   publish_previewLabel: 'Aperçu notification {state}',
   publish_disabledState: '(désactivée)',
   publish_previewInHour: 'FeedAI Studio - Publication {index} ({kind}) dans 1 h',
@@ -537,19 +554,19 @@ const fr = {
   publish_remindersUnavailable:
     'Les rappels de publication sont temporairement indisponibles.',
   publish_autoRunning: 'Optimisation du calendrier…',
-  publish_autoError: 'Calendrier auto — échec',
-  publish_autoTitle: 'Calendrier automatique',
-  publish_autoRunningBody: 'Calcul des meilleurs créneaux (plan, audience, Insights)…',
+  publish_autoError: 'Calendrier indisponible',
+  publish_autoTitle: 'Calendrier',
+  publish_autoRunningBody: 'Préparation des créneaux…',
   publish_autoErrorBody:
-    'Le recalcul automatique a échoué. Utilise « Recalculer le calendrier » ci-dessous.',
-  publish_lastOptimization: 'Dernière optimisation : {time} · {plan} · {audience}',
-  publish_planAudience: 'Plan {plan} · audience {audience}',
-  publish_manualMuted: '{count} créneau(x) personnalisé(s) — non modifiés par l’auto',
+    'Le calendrier n’a pas pu être mis à jour. Réessaie dans un instant.',
+  publish_lastOptimization: 'Mis à jour : {time} · {plan} · {audience}',
+  publish_planAudience: '{plan} · {audience}',
+  publish_manualMuted: '{count} créneau(x) personnalisé(s)',
   publish_progress: 'Progression',
   publish_publicationCount: '{done} / {total} publication(s)',
   publish_cadenceTitle: 'Rythme de publication',
   publish_cadenceHint:
-    'Le calendrier se met à jour tout seul quand tu changes de plan ou d’heures Insights. Les créneaux que tu modifies restent inchangés.',
+    'Le calendrier s’ajuste selon ton rythme.',
   publish_recommended: 'Recommandé',
   publish_estimate: '~{weeks} sem. pour {count} publication(s) restante(s)',
   publish_recalculate: 'Recalculer tout le calendrier',
@@ -558,12 +575,12 @@ const fr = {
   publish_allDone: 'Toutes les publications sont cochées — bravo.',
   publish_howTo: 'Comment faire',
   publish_guide1:
-    'FeedAI Studio génère un calendrier optimal (plan + audience + Insights). Tu peux modifier chaque créneau.',
+    'Modifie les créneaux si besoin.',
   publish_guide2:
-    '« Ouvrir dans Instagram » copie la légende puis ouvre la feuille de partage.',
+    'Ouvrir dans Instagram copie la légende avant le partage.',
   publish_guide3: 'Coche chaque publication une fois qu’elle est en ligne.',
   publish_guide4:
-    'Rappels optionnels : {hours} h avant + à l’heure exacte quand le toggle est activé.',
+    'Rappels optionnels : {hours} h avant et à l’heure exacte.',
   publish_calendarTitle: 'Calendrier publications',
   publish_rowTitleCarousel: 'Carrousel {index}',
   publish_rowTitlePublication: 'Publication {index}',
@@ -575,17 +592,17 @@ const fr = {
   publish_pushAtTime: 'Push à l’heure : {time}',
   publish_pushBeforeUnscheduled: 'Push {hours} h avant : non planifié',
   publish_pushAtTimeUnscheduled: 'Push à l’heure : non planifié',
-  publish_pushDisabled: 'Rappels push : désactivés via le toggle.',
+  publish_pushDisabled: 'Rappels désactivés.',
   publish_notificationsNotScheduled:
     'Notifications non planifiées — autorise-les dans Réglages.',
   publish_slotNotAutoModified:
-    'Ce créneau ne sera plus modifié par le recalcul auto.',
+    'Ce créneau reste tel quel.',
   publish_postedShort: 'Publiée',
   publish_scheduledShort: 'Planifiée',
   publish_edit: 'Modifier',
   publish_editA11y: 'Modifier l’horaire de publication {index}',
   publish_pickerHint:
-    'Ajuste l’heure de publication — ce créneau sera marqué comme personnalisé (hors recalcul auto).',
+    'Ajuste l’heure de publication.',
   publish_saveSlot: 'Enregistrer ce créneau',
   publish_noFeed: 'Aucun feed',
   publish_actionImpossible: 'Action impossible.',
@@ -595,7 +612,7 @@ const fr = {
   publish_manualNote: ' · {count} créneau(x) personnalisé(s) conservé(s)',
   publish_launchTitle: 'Plan Lancement',
   publish_launchBody:
-    'Rythme dense (jusqu’à 5 posts / semaine). Le calendrier sera recalculé automatiquement.',
+    'Rythme dense, jusqu’à 5 posts par semaine.',
   publish_notificationsUnavailableTitle: 'Rappels indisponibles',
   publish_notificationsUnavailableBody:
     'Les notifications sont temporairement désactivées.',
@@ -653,14 +670,14 @@ const en: Record<keyof typeof fr, string> = {
   home_lastFeedReady:
     'Your latest feed is ready. Open it to edit the order, create carousels, and prepare publishing.',
   home_empty:
-    'Import photos, choose a style, then start the AI analysis. Use the Import and Styles tabs at the bottom.',
+    'Import photos, choose a style, then create your feed.',
   home_openFeed: 'Open this feed',
   home_reapplyStyle: 'Reapply a style',
   home_newFeed: 'New feed',
   home_start: 'Start',
 
   import_title: 'Import',
-  import_subtitle: 'Choose photos from your gallery. FeedAI Studio prepares them before analysis.',
+  import_subtitle: 'Choose photos from your gallery.',
   import_disabledTitle: 'Import disabled',
   import_disabledMessage: 'Photo import is temporarily unavailable.',
   import_noPhotoTitle: 'No photo',
@@ -689,17 +706,17 @@ const en: Record<keyof typeof fr, string> = {
   styles_title: 'Visual style',
   styles_reapplyTitle: 'Reapply a style',
   styles_subtitle:
-    'One preset controls retouching, scoring, and mood. Adjust intensity only if you want a softer or stronger look.',
+    'Choose the look that sets the tone for your feed.',
   styles_reapplySubtitle:
-    '{count} photo{plural} — choose a preset and adjust intensity before reapplying the style.',
+    '{count} photo{plural} — choose a look and adjust intensity.',
   styles_feedMissingTitle: 'Feed not found',
   styles_feedMissingMessage: 'This feed no longer exists on this device.',
   styles_missingPhotosTitle: 'Missing photos',
   styles_missingPhotosMessage: 'Import photos before choosing a style.',
   styles_recommendationLabel: 'FeedAI Studio suggestion',
-  styles_recommendationHint: 'Based on this feed’s photos. You can still choose another look.',
+  styles_recommendationHint: 'You can still choose another look.',
   styles_panelHint:
-    'The style stays coherent across the feed, with per-photo adaptation for light and contrast.',
+    'Intensity applies to the whole feed.',
   styles_generate: 'Generate my feed ({count} photo{plural})',
   styles_reapplyButton: 'Reapply “{style}”',
 
@@ -721,11 +738,11 @@ const en: Record<keyof typeof fr, string> = {
   analyze_reanalyzeMode: 'AI re-analysis',
 
   progress_remaining: '~{value} remaining',
-  progress_failed: 'Server connection failed',
-  progress_batch: 'Batch {batch}/{total} · {done}/{photos} photos uploaded and analyzed',
+  progress_failed: 'Connection interrupted',
+  progress_batch: '{done}/{photos} photos ready',
   progress_saving: 'Saving {current}/{total}',
   progress_hint:
-    'Analysis can take several minutes depending on the number of photos and your connection.',
+    'Keep the app open while your feed is created.',
   pipeline_step0: 'AI analysis and visual ranking…',
   pipeline_step1: 'Selecting the best photos…',
   pipeline_step2: 'Light and color retouching…',
@@ -846,11 +863,11 @@ const en: Record<keyof typeof fr, string> = {
   feed_deletePhotoTitle: 'Deletion',
   feed_captionsTitle: 'Captions',
   feed_allCaptionsCachedMessage:
-    'All publications already have cached captions.',
+    'All publications already have captions ready.',
   feed_batchCaptionSuccess:
     '{count} photo{plural} updated.{tagNote} Open a publication to copy.',
   feed_hashtagsIncluded: ' Hashtags ({mode}) included.',
-  feed_batchCaptionInterrupted: 'Batch generation was interrupted.',
+  feed_batchCaptionInterrupted: 'Generation was interrupted.',
   feed_deleteFeedTitle: 'Delete this feed?',
   feed_deleteFeedMessage:
     'You can create a new one from Import. This action cannot be undone.',
@@ -858,12 +875,12 @@ const en: Record<keyof typeof fr, string> = {
   feed_styleApplied: 'Applied style',
   feed_reapplyAdjust: 'Reapply or adjust',
   feed_hint:
-    'Instagram 4:5 grid · burst / GPS carousels · editorial layout · {summary}',
+    '4:5 grid · {summary}',
   feed_uniquePosts: 'single posts',
   feed_gridHintPickFirst: 'Swap: choose the 1st photo to move.',
   feed_gridHintPickSecond: 'Swap: choose the 2nd photo (target position).',
   feed_gridHintDefault:
-    'Hold then drag to move. A highlighted gap shows insertion, + adds to a carousel, and “Off-grid” removes a photo from the feed.',
+    'Hold then drag to reorder.',
   feed_cancelSwap: 'Cancel swap',
   feed_insightsSuffix: '— detailed analysis on each photo.',
   feed_publicationWord: 'publication{plural}',
@@ -878,10 +895,11 @@ const en: Record<keyof typeof fr, string> = {
   feed_hashtagDiscovery: 'Discovery',
   feed_generating: 'Generating… {progress}',
   feed_generateMissingCaptions: 'Generate missing captions ({count})',
-  feed_allCaptionsCached: 'All captions are cached',
+  feed_allCaptionsCached: 'Captions already ready',
+  feed_captionsReadyHint: 'Captions for this feed are ready. Open a publication to copy or edit them.',
   feed_addPhotos: 'Add photos',
   feed_limitReached: 'Limit reached ({count} photos)',
-  feed_publishPlan: 'Plan my Instagram publications',
+  feed_publishPlan: 'Plan',
   feed_export: 'Export',
   feed_deleteFeedButton: 'Delete this feed',
   feed_splitTitle: 'Split this carousel?',
@@ -901,9 +919,9 @@ const en: Record<keyof typeof fr, string> = {
   feed_renamePlaceholder: 'E.g. Lisbon vacation',
   feed_offGridApplied: 'Off-grid · style applied',
   feed_offGridCount:
-    '{count} excluded photo{plural} — hold then drag to the grid (carousel or position), or tap “Authorize”.',
+    '{count} off-grid photo{plural} · drag to the feed or authorize.',
   feed_offGridEmpty:
-    'No excluded photo. Drag a photo from the grid into this area to remove it from the feed.',
+    'Drag here the photos to keep off your feed.',
   feed_releaseToExclude: 'Release to exclude',
   feed_excluded: 'Excluded',
   feed_authorizeInFeed: 'Authorize in feed',
@@ -936,7 +954,7 @@ const en: Record<keyof typeof fr, string> = {
   add_noPhotoTitle: 'No photo',
   add_noPhotoMessage: 'Add at least one image from your gallery.',
   add_header:
-    '{current} photo{plural} already in the feed · up to {remaining} more. Only new images will be analyzed and retouched.',
+    '{current} photo{plural} in the feed · {remaining} more possible.',
   add_launching: 'Starting analysis…',
   add_analyze: 'Analyze {count} photo{plural}',
   add_choosePhotos: 'Choose photos',
@@ -961,6 +979,22 @@ const en: Record<keyof typeof fr, string> = {
   export_photoTitle: 'Photo {index}',
   export_score: 'Score {score}',
   export_openInstagram: 'Open in Instagram',
+  instagram_openTitle: 'Open in Instagram',
+  instagram_singleCopiedHint:
+    'Caption copied. Choose Instagram, then paste it before publishing.',
+  instagram_singleNoCaptionHint:
+    'Choose Instagram, add your caption, then publish.',
+  instagram_carouselTitle: 'Prepare carousel',
+  instagram_carouselCaptionCopied:
+    'Caption copied. You can paste it in Instagram.',
+  instagram_carouselNoCaption:
+    'You can add a caption from the feed before sharing.',
+  instagram_carouselSaved:
+    '{count} photo{plural} saved to your library.',
+  instagram_carouselInstructions:
+    'In Instagram, create a carousel and select the images in order.',
+  instagram_carouselShareHint:
+    'The share sheet can also help image by image.',
   export_gallery: 'Gallery',
   export_photoSaved: 'Photo saved.',
 
@@ -976,11 +1010,11 @@ const en: Record<keyof typeof fr, string> = {
   viewer_holdOriginal: 'Hold to view original',
   viewer_reload: '↻ Regenerate',
   viewer_carouselCaptionHint:
-    'One caption for the whole carousel — based on the 1st photo.',
+    'One caption for the whole carousel.',
   viewer_noCompareHint:
-    'Before/after is unavailable on this feed — run a full analysis again from Import.',
+    'Before/after is unavailable on this feed.',
   viewer_hashtagTitle: 'Hashtags (optional)',
-  viewer_hashtagHint: 'Niche tags for discovery — not a guaranteed boost.',
+  viewer_hashtagHint: 'Discreet tags for discovery.',
   viewer_copyCaption: 'Copy caption',
   viewer_copyCaptionHashtags: 'Copy caption + hashtags',
   viewer_deleteFromFeed: 'Remove from feed',
@@ -1013,12 +1047,12 @@ const en: Record<keyof typeof fr, string> = {
   grade_strong: 'Strong',
   grade_unavailable: 'Preview is unavailable right now.',
   grade_holdOriginal: 'Hold for original',
-  grade_holdCompare: 'FeedAI Studio retouch · hold = quick preview',
+  grade_holdCompare: 'Hold to compare',
   grade_loadingPreview: 'Calculating preview…',
   grade_captionOriginal: 'Hold the photo to view the original',
   grade_captionPreparing: 'Preparing preview…',
   grade_captionUnavailable: 'Preview is unavailable right now.',
-  grade_noPreview: 'Import photos to see the before / after preview.',
+  grade_noPreview: 'Import photos to see the preview.',
 
   legal_termsTitle: 'Terms of use',
   legal_privacyTitle: 'Privacy policy',
@@ -1063,10 +1097,10 @@ const en: Record<keyof typeof fr, string> = {
   splash_preparing: 'Preparing your photo studio',
 
   publish_intro:
-    'FeedAI Studio automatically schedules your publications at the best pace. You can adjust each slot anytime.',
+    'Prepare your publishing calendar.',
   publish_remindersTitle: 'Publication reminders',
   publish_remindersHint:
-    'Turn local notifications on or off (1 hour before + exact time) for this feed.',
+    'Turn reminders on for this feed.',
   publish_previewLabel: 'Notification preview {state}',
   publish_disabledState: '(disabled)',
   publish_previewInHour: 'FeedAI Studio - Publication {index} ({kind}) in 1 h',
@@ -1080,19 +1114,19 @@ const en: Record<keyof typeof fr, string> = {
   publish_openSystemSettings: 'Open system Settings',
   publish_remindersUnavailable: 'Publication reminders are temporarily unavailable.',
   publish_autoRunning: 'Optimizing calendar…',
-  publish_autoError: 'Auto calendar failed',
-  publish_autoTitle: 'Automatic calendar',
-  publish_autoRunningBody: 'Calculating the best slots (plan, audience, Insights)…',
+  publish_autoError: 'Calendar unavailable',
+  publish_autoTitle: 'Calendar',
+  publish_autoRunningBody: 'Preparing slots…',
   publish_autoErrorBody:
-    'Automatic recalculation failed. Use “Recalculate calendar” below.',
-  publish_lastOptimization: 'Last optimization: {time} · {plan} · {audience}',
-  publish_planAudience: 'Plan {plan} · audience {audience}',
-  publish_manualMuted: '{count} custom slot(s) — not changed by auto',
+    'The calendar could not be updated. Try again in a moment.',
+  publish_lastOptimization: 'Updated: {time} · {plan} · {audience}',
+  publish_planAudience: '{plan} · {audience}',
+  publish_manualMuted: '{count} custom slot(s)',
   publish_progress: 'Progress',
   publish_publicationCount: '{done} / {total} publication(s)',
   publish_cadenceTitle: 'Publishing cadence',
   publish_cadenceHint:
-    'The calendar updates automatically when you change the plan or Insights hours. Slots you edit stay unchanged.',
+    'The calendar adapts to your pace.',
   publish_recommended: 'Recommended',
   publish_estimate: '~{weeks} wk. for {count} remaining publication(s)',
   publish_recalculate: 'Recalculate the whole calendar',
@@ -1101,12 +1135,12 @@ const en: Record<keyof typeof fr, string> = {
   publish_allDone: 'All publications are checked — done.',
   publish_howTo: 'How to do it',
   publish_guide1:
-    'FeedAI Studio creates an optimal calendar (plan + audience + Insights). You can edit each slot.',
+    'Edit slots when needed.',
   publish_guide2:
-    '“Open in Instagram” copies the caption, then opens the share sheet.',
+    'Open in Instagram copies the caption before sharing.',
   publish_guide3: 'Check each publication once it is live.',
   publish_guide4:
-    'Optional reminders: {hours} h before + at the exact time when the toggle is enabled.',
+    'Optional reminders: {hours} h before and at the exact time.',
   publish_calendarTitle: 'Publication calendar',
   publish_rowTitleCarousel: 'Carousel {index}',
   publish_rowTitlePublication: 'Publication {index}',
@@ -1118,15 +1152,15 @@ const en: Record<keyof typeof fr, string> = {
   publish_pushAtTime: 'Push at time: {time}',
   publish_pushBeforeUnscheduled: 'Push {hours} h before: not scheduled',
   publish_pushAtTimeUnscheduled: 'Push at time: not scheduled',
-  publish_pushDisabled: 'Push reminders: disabled by the toggle.',
+  publish_pushDisabled: 'Reminders disabled.',
   publish_notificationsNotScheduled: 'Notifications not scheduled — allow them in Settings.',
-  publish_slotNotAutoModified: 'This slot will no longer be changed by auto recalculation.',
+  publish_slotNotAutoModified: 'This slot stays as set.',
   publish_postedShort: 'Published',
   publish_scheduledShort: 'Scheduled',
   publish_edit: 'Edit',
   publish_editA11y: 'Edit publication time {index}',
   publish_pickerHint:
-    'Adjust the publication time — this slot will be marked as custom (outside auto recalculation).',
+    'Adjust the publication time.',
   publish_saveSlot: 'Save this slot',
   publish_noFeed: 'No feed',
   publish_actionImpossible: 'Action failed.',
@@ -1136,7 +1170,7 @@ const en: Record<keyof typeof fr, string> = {
   publish_manualNote: ' · {count} custom slot(s) kept',
   publish_launchTitle: 'Launch plan',
   publish_launchBody:
-    'Dense pace (up to 5 posts / week). The calendar will be recalculated automatically.',
+    'Dense pace, up to 5 posts per week.',
   publish_notificationsUnavailableTitle: 'Reminders unavailable',
   publish_notificationsUnavailableBody: 'Notifications are temporarily disabled.',
   publish_notificationsBlockedSettings:

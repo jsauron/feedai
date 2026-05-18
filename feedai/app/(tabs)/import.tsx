@@ -29,7 +29,7 @@ export default function ImportScreen() {
 
   const onContinue = () => {
     if (!uploadsEnabled) {
-      Alert.alert('Import désactivé', 'Les imports sont temporairement désactivés par configuration.');
+      Alert.alert('Import désactivé', 'L’import est temporairement indisponible.');
       return;
     }
     if (photos.length === 0) {
@@ -60,7 +60,7 @@ export default function ImportScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Importer</Text>
         <Text style={styles.sub}>
-          Choisis tes photos depuis la galerie. FeedAI Studio les prépare localement avant l’analyse.
+          Choisis tes photos depuis la galerie. FeedAI Studio les prépare avant l’analyse.
         </Text>
         {!uploadsEnabled ? (
           <Text style={styles.warnText}>Les imports sont temporairement désactivés.</Text>
@@ -73,7 +73,7 @@ export default function ImportScreen() {
           <View style={styles.disabledCard}>
             <Text style={styles.disabledTitle}>Import indisponible</Text>
             <Text style={styles.disabledBody}>
-              L’import de photos est temporairement désactivé par configuration.
+              L’import de photos est temporairement indisponible.
             </Text>
           </View>
         )}

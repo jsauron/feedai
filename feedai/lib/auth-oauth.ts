@@ -36,7 +36,7 @@ export function assertOAuthRedirectReachable(redirectUri: string): void {
   if (!LOCALHOST_RE.test(redirectUri)) return;
 
   throw new Error(
-    'OAuth pointe encore vers localhost (inaccessible sur iPhone). Arrête Expo, relance avec « npx expo start --tunnel », rescane le QR code, puis réessaie. Ajoute aussi exp://** dans Supabase → Redirect URLs.',
+    'La connexion est momentanément indisponible. Réessaie dans un instant.',
   );
 }
 
@@ -96,13 +96,13 @@ export async function completeAuthSessionFromUrl(
   }
 
   if (!options?.allowTokenSession) {
-    throw new Error('Callback OAuth invalide: code manquant.');
+    throw new Error('Connexion interrompue. Réessaie.');
   }
 
   const accessToken = params.access_token;
   const refreshToken = params.refresh_token;
   if (!accessToken) {
-    throw new Error('Connexion annulée ou session invalide.');
+    throw new Error('Connexion interrompue. Réessaie.');
   }
 
   const { error } = await supabase.auth.setSession({
@@ -116,7 +116,7 @@ export async function completeAuthSessionFromUrl(
 async function signInWithAppleNative(): Promise<void> {
   const supabase = getSupabase();
   if (!supabase) {
-    throw new Error('Client Supabase indisponible.');
+    throw new Error('Connexion momentanément indisponible.');
   }
 
   const rawNonce = Crypto.randomUUID();
@@ -134,7 +134,7 @@ async function signInWithAppleNative(): Promise<void> {
   });
 
   if (!credential.identityToken) {
-    throw new Error('Apple n’a pas renvoyé de jeton d’identité.');
+    throw new Error('Connexion Apple indisponible pour le moment.');
   }
 
   const { data, error } = await supabase.auth.signInWithIdToken({
@@ -201,7 +201,7 @@ async function signInWithOAuthWeb(provider: OAuthProvider): Promise<void> {
 
   const supabase = getSupabase();
   if (!supabase) {
-    throw new Error('Client Supabase indisponible.');
+    throw new Error('Connexion momentanément indisponible.');
   }
 
   const redirectTo = getOAuthRedirectUri();
@@ -244,10 +244,7 @@ async function signInWithOAuthWeb(provider: OAuthProvider): Promise<void> {
   }
 
   if (result.type !== 'success') {
-    throw new Error(
-      'Connexion interrompue. Sur iPhone, utilise la connexion Apple native (mise à jour de l’app) ou ajoute dans Supabase Redirect URLs : ' +
-        redirectTo,
-    );
+    throw new Error('Connexion interrompue. Réessaie.');
   }
 
   await completeAuthSessionFromUrl(result.url, { allowTokenSession: true });

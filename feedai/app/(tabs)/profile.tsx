@@ -133,7 +133,7 @@ export default function ProfileScreen() {
   const confirmDeleteAccount = () => {
     Alert.alert(
       'Supprimer mon compte ?',
-      'Cette action est définitive: suppression des données FeedAI Studio, projets, analyses et sessions.',
+      'Cette action est définitive : suppression de ton compte et de tes données FeedAI Studio.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -193,7 +193,7 @@ export default function ProfileScreen() {
     if (!accountUser?.id || !hasCustomAvatar) return;
     Alert.alert(
       'Revenir à la photo du compte ?',
-      'La photo choisie dans FeedAI Studio sera retirée. Si ton provider connecté fournit une photo, elle sera à nouveau affichée.',
+      'La photo choisie dans FeedAI Studio sera retirée. La photo liée à ton compte sera à nouveau affichée si disponible.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -229,7 +229,7 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <Text style={styles.body}>
-              Connecte-toi pour synchroniser tes feeds plus tard (cloud Supabase).
+              Connecte-toi pour retrouver tes feeds sur tes appareils.
             </Text>
           )}
 

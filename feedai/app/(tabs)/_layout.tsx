@@ -22,7 +22,7 @@ export default function TabLayout() {
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 8 : 4);
 
   if (isLoading) {
-    return <BrandedLoader message="Vérification de la session…" subMessage="Un instant" />;
+    return <BrandedLoader message="Connexion en cours…" subMessage="Un instant" />;
   }
 
   if (!session) {

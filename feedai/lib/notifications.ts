@@ -85,10 +85,10 @@ export async function openNotificationSettings(): Promise<void> {
 /** Message utilisateur selon le contexte (Expo Go, simulateur, refus système). */
 export function getNotificationBlockedMessage(state: NotificationPermissionState): string {
   if (!state.isDevice) {
-    return 'Les notifications locales ne fonctionnent pas sur le simulateur iOS. Teste sur un iPhone ou Android physique.';
+    return 'Les rappels ne sont pas disponibles sur cet appareil.';
   }
   if (state.isExpoGo) {
-    return 'Dans Expo Go, autorise les notifications pour l’application « Expo Go » dans Réglages → Notifications (pas « FeedAI Studio »). Les rappels de publication sont des notifications locales : elles marchent sur téléphone réel, pas sur simulateur iOS. Pour une app autonome, crée un build EAS (development build).';
+    return 'Autorise les notifications dans les Réglages pour recevoir tes rappels.';
   }
   if (!state.canAskAgain) {
     return 'Les notifications sont désactivées pour FeedAI Studio. Ouvre Réglages → Notifications → FeedAI Studio et active « Autoriser les notifications ».';

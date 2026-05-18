@@ -16,7 +16,7 @@ export default function PrivacyScreen() {
 
         <Section
           title="Données collectées"
-          body="FeedAI Studio peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication, consentement marketing et métadonnées techniques minimales (version app, dernière activité)."
+          body="FeedAI Studio peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication et consentement marketing."
         />
         <Section
           title="Finalités"
@@ -24,7 +24,7 @@ export default function PrivacyScreen() {
         />
         <Section
           title="Stockage"
-          body="Les données sont stockées sur Supabase. Certaines analyses peuvent utiliser des services IA sous-traitants strictement pour exécuter les fonctionnalités demandées."
+          body="Les données sont stockées de façon sécurisée. Certaines analyses peuvent utiliser des services partenaires strictement pour exécuter les fonctionnalités demandées."
         />
         <Section
           title="Durée de conservation"

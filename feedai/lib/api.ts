@@ -74,13 +74,7 @@ async function readApiError(res: Response, fallback: string): Promise<string> {
 }
 
 function networkHint(): string {
-  if (API_BASE.includes('localhost') || API_BASE.includes('127.0.0.1')) {
-    return (
-      'Sur iPhone, localhost pointe vers le téléphone, pas ton Mac. ' +
-      'Crée feedai/.env avec EXPO_PUBLIC_API_BASE_URL=http://IP_DE_TON_MAC:8000 puis relance Expo.'
-    );
-  }
-  return 'Vérifie que le backend tourne (uvicorn) et que Mac + iPhone sont sur le même Wi‑Fi.';
+  return 'Vérifie ta connexion puis réessaie.';
 }
 
 function isAnalyzeTimeoutError(error: unknown): boolean {
@@ -133,11 +127,9 @@ async function fetchWithTimeout(
       if (externalSignal?.aborted) {
         throw new Error('Analyse annulée.');
       }
-      throw new Error(`Délai dépassé (${timeoutMs / 1000}s) pour ${label}. ${networkHint()}`);
+      throw new Error(`Le traitement prend plus de temps que prévu. ${networkHint()}`);
     }
-    throw new Error(
-      `Connexion impossible (${label}). URL : ${API_BASE}. ${networkHint()}`,
-    );
+    throw new Error(`Connexion impossible. ${networkHint()}`);
   } finally {
     clearTimeout(timer);
   }
@@ -153,7 +145,7 @@ export type ApiHealth = {
 export async function checkApiHealth(): Promise<ApiHealth> {
   const res = await fetchWithTimeout(`${API_BASE}/health`, { method: 'GET' }, 'health');
   if (!res.ok) {
-    throw new Error(`Backend injoignable (${res.status}). ${networkHint()}`);
+    throw new Error(`Service momentanément indisponible. ${networkHint()}`);
   }
 
   const base = (await res.json()) as { openai?: { configured?: boolean } };

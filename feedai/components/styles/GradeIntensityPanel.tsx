@@ -65,7 +65,7 @@ export function GradeIntensityPanel({
         if (id !== requestId.current) return;
         setPreviewUri(null);
         setPreviewError(
-          e instanceof Error ? e.message : 'Aperçu indisponible. Vérifie que le backend tourne.',
+          e instanceof Error ? e.message : 'Aperçu indisponible pour le moment.',
         );
       } finally {
         if (id === requestId.current) setLoading(false);
@@ -171,8 +171,8 @@ export function GradeIntensityPanel({
               {previewUri
                 ? 'Maintenir la photo pour voir l’original'
                 : loading
-                  ? 'Connexion au backend pour prévisualiser la retouche…'
-                  : 'L’aperçu nécessite le backend (uvicorn).'}
+                  ? 'Préparation de l’aperçu…'
+                  : 'L’aperçu est indisponible pour le moment.'}
             </Text>
           ) : null}
         </View>

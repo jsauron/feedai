@@ -117,7 +117,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub}>
             {isSupabaseConfigured
-              ? 'Connexion sécurisée via Supabase (Google, Apple ou email).'
+              ? 'Connexion sécurisée avec Google, Apple ou email.'
               : 'Connexion sécurisée en cours de préparation.'}
           </Text>
         </View>
@@ -195,7 +195,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
                 <Text style={styles.legalLink}>Lire les Conditions</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/privacy' as never)}>
-                <Text style={styles.legalLink}>Lire la Privacy Policy</Text>
+              <Text style={styles.legalLink}>Lire la Politique de confidentialité</Text>
               </Pressable>
             </View>
           </View>
@@ -205,7 +205,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
               <Text style={styles.legalLink}>Conditions</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/privacy' as never)}>
-              <Text style={styles.legalLink}>Privacy Policy</Text>
+              <Text style={styles.legalLink}>Confidentialité</Text>
             </Pressable>
           </View>
         )}

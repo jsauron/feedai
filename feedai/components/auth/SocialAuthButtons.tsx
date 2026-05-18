@@ -6,8 +6,6 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import { theme } from '@/constants/theme';
 import {
   getOAuthProviderLabel,
-  getOAuthRedirectSetupHint,
-  getOAuthRedirectUri,
   signInWithApple,
   signInWithOAuth,
   type OAuthProvider,
@@ -54,11 +52,10 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Connexion impossible';
       if (!msg.includes('annulée')) {
-        const hint =
-          msg.includes('redirect') || msg.includes('URL') || msg.includes('localhost')
-            ? `\n\n${getOAuthRedirectSetupHint(getOAuthRedirectUri())}`
-            : '';
-        Alert.alert(getOAuthProviderLabel(provider), `${msg}${hint}`);
+        Alert.alert(
+          getOAuthProviderLabel(provider),
+          'La connexion est momentanément indisponible. Réessaie dans un instant.',
+        );
       }
     } finally {
       setLoading(null);

@@ -637,7 +637,7 @@ export default function PublishGuideScreen() {
           <View style={styles.warnCard}>
             <Text style={styles.warnTitle}>Notifications désactivées</Text>
             <Text style={styles.warnBody}>
-              Les rappels de publication sont coupés via configuration distante.
+              Les rappels de publication sont temporairement indisponibles.
             </Text>
           </View>
         ) : null}

@@ -163,7 +163,7 @@ export function AnalysisProgress({
                   {done ? '✓' : active ? '◎' : '○'}
                 </Text>
                 <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>
-                  {active && progress.label ? progress.label : step.label}
+                  {step.label}
                 </Text>
               </View>
             </View>

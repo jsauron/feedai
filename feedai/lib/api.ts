@@ -354,7 +354,14 @@ async function uploadBatch(
     }
     let uri = uploadUri;
     if (p.graded_image_url) {
-      uri = await saveGradedImageUrl(p.graded_image_url, p.id);
+      try {
+        uri = await saveGradedImageUrl(p.graded_image_url, p.id);
+      } catch (error) {
+        if (__DEV__) {
+          console.warn('[FeedAI analyze] graded image download failed, using local import', error);
+        }
+        uri = uploadUri;
+      }
     } else if (p.graded_image_base64) {
       uri = await saveGradedImageBase64(p.graded_image_base64, p.id);
     }

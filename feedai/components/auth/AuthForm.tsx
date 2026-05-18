@@ -46,7 +46,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
     if (!legalReady) {
       Alert.alert(
         'Consentement requis',
-        'Pour créer ton compte, accepte les Conditions d’utilisation et la Politique de confidentialité.',
+        'Pour continuer, accepte les Conditions d’utilisation et la Politique de confidentialité.',
       );
       return false;
     }
@@ -61,7 +61,10 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
 
     const supabase = getSupabase();
     if (!supabase) {
-      Alert.alert('Configuration requise', 'Supabase doit être configuré pour se connecter.');
+      Alert.alert(
+        'Connexion indisponible',
+        'La connexion est temporairement indisponible. Réessaie dans un instant.',
+      );
       return;
     }
 
@@ -115,7 +118,7 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
           <Text style={styles.sub}>
             {isSupabaseConfigured
               ? 'Connexion sécurisée via Supabase (Google, Apple ou email).'
-              : 'Ajoute EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans feedai/.env'}
+              : 'Connexion sécurisée en cours de préparation.'}
           </Text>
         </View>
 

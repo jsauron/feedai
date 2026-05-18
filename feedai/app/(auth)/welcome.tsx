@@ -28,7 +28,7 @@ const SLIDES = [
     body: 'Sélection intelligente des meilleures photos et color grading — uniquement lumière, couleurs et ambiance.',
   },
   {
-    title: 'Prêt en minutes',
+    title: 'Ton feed prêt en quelques minutes',
     body: 'Importe jusqu’à 50 photos, choisis un style parmi 9 presets, ajuste et exporte en haute résolution.',
   },
 ];

@@ -34,10 +34,9 @@ export function SocialAuthButtons({ onSuccess, disabled = false }: Props) {
   if (!isSupabaseConfigured) {
     return (
       <View style={styles.hintBox}>
-        <Text style={styles.hintTitle}>Configuration requise</Text>
+        <Text style={styles.hintTitle}>Connexion indisponible</Text>
         <Text style={styles.hintBody}>
-          Supabase n&apos;est pas configuré. La connexion cloud est obligatoire pour utiliser FeedAI Studio en
-          production.
+          La connexion Google et Apple est temporairement indisponible.
         </Text>
       </View>
     );

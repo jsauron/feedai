@@ -163,9 +163,7 @@ async function signInWithAppleNative(): Promise<void> {
 /** Connexion Apple : natif sur iOS, OAuth web sur Android. */
 export async function signInWithApple(): Promise<void> {
   if (!isSupabaseConfigured) {
-    throw new Error(
-      'Supabase non configuré. Ajoute EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans feedai/.env',
-    );
+    throw new Error('Connexion Apple temporairement indisponible.');
   }
 
   if (Platform.OS === 'ios') {
@@ -198,9 +196,7 @@ export async function signInWithApple(): Promise<void> {
 
 async function signInWithOAuthWeb(provider: OAuthProvider): Promise<void> {
   if (!isSupabaseConfigured) {
-    throw new Error(
-      'Supabase non configuré. Ajoute EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans feedai/.env',
-    );
+    throw new Error(`Connexion ${getOAuthProviderLabel(provider)} temporairement indisponible.`);
   }
 
   const supabase = getSupabase();

@@ -1,7 +1,9 @@
 import { API_BASE } from '@/lib/api';
 import { getApiAuthHeaders } from '@/lib/api-auth';
 
-export async function deleteMyAccount(): Promise<void> {
+export async function deleteMyAccount(options?: {
+  appleAuthorizationCode?: string | null;
+}): Promise<void> {
   const authHeaders = await getApiAuthHeaders();
   const res = await fetch(`${API_BASE}/api/account/delete`, {
     method: 'POST',
@@ -9,7 +11,9 @@ export async function deleteMyAccount(): Promise<void> {
       'Content-Type': 'application/json',
       ...authHeaders,
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify({
+      apple_authorization_code: options?.appleAuthorizationCode ?? null,
+    }),
   });
 
   if (!res.ok) {

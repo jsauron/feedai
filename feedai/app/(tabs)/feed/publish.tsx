@@ -78,8 +78,8 @@ function getCadencePlanCopy(plan: (typeof CADENCE_PLANS)[number], language: 'fr'
     },
     launch: {
       label: 'Launch',
-      tagline: 'Denser — 2–3 weeks max',
-      postsPerWeek: '5 / week max',
+      tagline: 'Denser — works even with fewer photos',
+      postsPerWeek: 'Up to 5 / week',
       minGapLabel: '24 h minimum · never 2 same day',
     },
   };

@@ -73,7 +73,7 @@ SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
 
-CORS_ORIGINS=https://feedai.app
+CORS_ORIGINS=https://feedaistudio.app
 CORS_ALLOW_CREDENTIALS=false
 
 ANALYZE_MAX_REQUESTS_PER_HOUR=120
@@ -101,7 +101,7 @@ FEATURE_PUBLISHING_ENABLED=true
 FEATURE_BETA_ENABLED=false
 ```
 
-Pour une app React Native native, CORS n'est pas le controle principal, mais il faut quand meme eviter `*` en production pour les usages web, docs et futures surfaces navigateur. Si tu n'as pas encore de domaine web, mets temporairement le domaine Render ou ton futur domaine public, puis remplace-le par `https://feedai.app`.
+Pour une app React Native native, CORS n'est pas le controle principal, mais il faut quand meme eviter `*` en production pour les usages web, docs et futures surfaces navigateur. Si tu n'as pas encore de domaine web, mets temporairement le domaine Render ou ton futur domaine public, puis remplace-le par `https://feedaistudio.app`.
 
 ## 4. Deployer et tester le backend
 
@@ -179,8 +179,8 @@ Variables EAS/Expo exactes a configurer pour TestFlight/App Store :
 EXPO_PUBLIC_API_BASE_URL=https://feedai-backend.onrender.com
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-EXPO_PUBLIC_PRIVACY_POLICY_URL=https://feedai.app/privacy
-EXPO_PUBLIC_TERMS_URL=https://feedai.app/terms
+EXPO_PUBLIC_PRIVACY_POLICY_URL=https://feedaistudio.app/privacy
+EXPO_PUBLIC_TERMS_URL=https://feedaistudio.app/terms
 ```
 
 Les variables `EXPO_PUBLIC_*` sont embarquees cote app. C'est normal pour `SUPABASE_ANON_KEY`, mais ne jamais y mettre `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`.
@@ -219,11 +219,11 @@ Les endpoints d'analyse manipulent des images. Garde les limites de taille, type
 
 `/health/ai` appelle OpenAI. Ne l'appelle pas toutes les secondes depuis un monitoring agressif, sinon tu ajoutes du bruit inutile. Le healthcheck Render doit rester sur `/health`.
 
-Pour un domaine custom, ajoute par exemple `api.feedai.app` dans Render, configure le DNS, puis remplace :
+Pour un domaine custom, ajoute par exemple `api.feedaistudio.app` dans Render, configure le DNS, puis remplace :
 
 ```text
-EXPO_PUBLIC_API_BASE_URL=https://api.feedai.app
-CORS_ORIGINS=https://feedai.app
+EXPO_PUBLIC_API_BASE_URL=https://api.feedaistudio.app
+CORS_ORIGINS=https://feedaistudio.app
 ```
 
 ## 8. Rollback

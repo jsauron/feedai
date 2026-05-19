@@ -91,19 +91,29 @@ export async function setMarketingConsent(enabled: boolean): Promise<void> {
   if (!supabase) return;
 
   const { data: auth } = await supabase.auth.getUser();
-  const userId = auth.user?.id;
+  const user = auth.user;
+  const userId = user?.id;
   if (!userId) throw new Error('Session manquante.');
 
   const now = new Date().toISOString();
   const { error } = await supabase
     .from('profiles')
-    .update({
+    .upsert({
+      id: userId,
+      email: user.email ?? null,
       marketing_consent: enabled,
       marketing_consent_at: enabled ? now : null,
       last_seen_at: now,
-    })
-    .eq('id', userId);
+    }, { onConflict: 'id' });
   if (error) throw new Error(error.message);
+
+  const { error: authError } = await supabase.auth.updateUser({
+    data: {
+      marketing_consent: enabled,
+      marketing_consent_at: enabled ? now : null,
+    },
+  });
+  if (authError) throw new Error(authError.message);
 }
 
 export async function touchLastSeen(): Promise<void> {

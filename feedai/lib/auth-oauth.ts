@@ -6,6 +6,7 @@ import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import type { User } from '@supabase/supabase-js';
 
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -144,20 +145,48 @@ async function signInWithAppleNative(): Promise<void> {
   });
   if (error) throw error;
 
-  if (credential.fullName) {
-    const given = credential.fullName.givenName ?? '';
-    const family = credential.fullName.familyName ?? '';
-    const fullName = [given, family].filter(Boolean).join(' ').trim();
-    if (fullName && data.user && !data.user.user_metadata?.full_name) {
-      await supabase.auth.updateUser({
-        data: {
-          full_name: fullName,
-          given_name: given || undefined,
-          family_name: family || undefined,
-        },
-      });
+  if (data.user) {
+    const metadata: Record<string, string | undefined> = {
+      apple_user_id: credential.user,
+    };
+
+    if (credential.fullName) {
+      const given = credential.fullName.givenName ?? '';
+      const family = credential.fullName.familyName ?? '';
+      const fullName = [given, family].filter(Boolean).join(' ').trim();
+      if (fullName && !data.user.user_metadata?.full_name) {
+        metadata.full_name = fullName;
+        metadata.given_name = given || undefined;
+        metadata.family_name = family || undefined;
+      }
     }
+
+    await supabase.auth.updateUser({ data: metadata });
   }
+}
+
+function getAppleUserId(user: User | null | undefined): string | null {
+  const metadata = user?.user_metadata as Record<string, unknown> | undefined;
+  const fromMetadata = metadata?.apple_user_id;
+  if (typeof fromMetadata === 'string' && fromMetadata) return fromMetadata;
+
+  const identities = user?.identities ?? [];
+  const appleIdentity = identities.find((identity) => identity.provider === 'apple');
+  return appleIdentity?.id ?? null;
+}
+
+export async function getAppleAuthorizationCodeForAccountDeletion(
+  user: User | null | undefined,
+): Promise<string | null> {
+  if (Platform.OS !== 'ios') return null;
+  const appleUserId = getAppleUserId(user);
+  if (!appleUserId) return null;
+
+  const available = await AppleAuthentication.isAvailableAsync();
+  if (!available) return null;
+
+  const credential = await AppleAuthentication.refreshAsync({ user: appleUserId });
+  return credential.authorizationCode ?? null;
 }
 
 /** Connexion Apple : natif sur iOS, OAuth web sur Android. */

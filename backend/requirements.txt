@@ -6,3 +6,4 @@ openai
 Pillow
 numpy
 httpx
+PyJWT[crypto]

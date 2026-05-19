@@ -45,7 +45,7 @@ export async function saveLanguagePreference(preference: LanguagePreference): Pr
 export function getLanguagePreferenceLabel(preference: LanguagePreference): string {
   if (preference === 'fr') return 'Français';
   if (preference === 'en') return 'English';
-  return resolveLanguage('auto') === 'fr' ? 'Auto · Français' : 'Auto · English';
+  return 'Auto';
 }
 
 type LanguageState = {
@@ -201,17 +201,18 @@ const fr = {
   profile_signOut: 'Se déconnecter',
   profile_signingOut: 'Déconnexion…',
   profile_language: 'Langue',
-  profile_languageHint: 'Suit le téléphone par défaut.',
+  profile_languageHint: 'suit la langue du téléphone',
   profile_settings: 'Paramètres & conformité',
   profile_settingsA11y: 'Afficher ou masquer paramètres et conformité',
-  profile_marketing: 'Emails marketing',
+  profile_marketing: 'Conseils & nouveautés par email',
   profile_marketingHint:
-    'Nouveautés, conseils et offres FeedAI Studio (optionnel, désactivable à tout moment).',
+    'Reçois des conseils pour améliorer ton feed, les nouveautés utiles et des offres FeedAI. Optionnel, désactivable à tout moment.',
   profile_privacy: 'Politique de confidentialité',
   profile_terms: 'Conditions d’utilisation',
   profile_deleteAccount: 'Supprimer mon compte',
   profile_deletingAccount: 'Suppression en cours…',
   profile_feedsTitle: 'Mes feeds ({count})',
+  profile_feedPlanned: 'Planifié',
   profile_noFeeds: 'Aucun feed. Lance une création depuis l’onglet Importer.',
   profile_open: 'Ouvrir',
   profile_deleteFeedTitle: 'Supprimer ce feed ?',
@@ -254,7 +255,8 @@ const fr = {
   auth_securePreparing: 'Connexion sécurisée en cours de préparation.',
   auth_termsConsent: 'J’accepte les Conditions d’utilisation (obligatoire).',
   auth_privacyConsent: 'J’accepte la Politique de confidentialité (obligatoire).',
-  auth_marketingConsent: 'J’accepte de recevoir des conseils et offres FeedAI Studio (optionnel).',
+  auth_marketingConsent:
+    'Je souhaite recevoir par email des conseils FeedAI, des nouveautés utiles et des offres occasionnelles (optionnel).',
   auth_readTerms: 'Lire les Conditions',
   auth_readPrivacy: 'Lire la Politique de confidentialité',
   auth_termsShort: 'Conditions',
@@ -498,38 +500,40 @@ const fr = {
   legal_updated: 'Mise à jour : mai 2026',
   legal_privacyDataTitle: 'Données collectées',
   legal_privacyDataBody:
-    'FeedAI Studio peut traiter : email, nom éventuel, avatar, photos importées, analyses IA, feeds générés, préférences de style/publication et consentement marketing.',
+    'FeedAI Studio traite uniquement les données nécessaires au service : email, identifiants de compte, nom et avatar si fournis, photos importées, images retouchées, analyses IA, feeds générés, préférences de style et de publication, paramètres de langue, rappels locaux, consentements légaux et choix email.',
   legal_privacyPurposeTitle: 'Finalités',
   legal_privacyPurposeBody:
-    'Ces données servent à fournir l’analyse IA, sauvegarder tes projets, améliorer la stabilité du service et envoyer des emails uniquement si tu as donné un consentement explicite.',
+    'Ces données servent à créer et sauvegarder ton feed, appliquer les styles autorisés (lumière, couleur, contraste, grain, ambiance), préparer l’export et les rappels, sécuriser le compte, mesurer la stabilité technique et envoyer des emails uniquement avec ton consentement explicite.',
   legal_privacyStorageTitle: 'Stockage',
   legal_privacyStorageBody:
-    'Les données sont stockées de façon sécurisée. Certaines analyses peuvent utiliser des services partenaires strictement pour exécuter les fonctionnalités demandées.',
+    'Les données de compte sont hébergées dans Supabase. Les traitements IA peuvent être transmis à des prestataires techniques, dont OpenAI, strictement pour exécuter les fonctionnalités demandées. Les clés secrètes restent côté serveur. Les fichiers stockés côté cloud sont isolés par compte; les photos locales restent dans la galerie de l’appareil.',
   legal_privacyRetentionTitle: 'Durée de conservation',
   legal_privacyRetentionBody:
-    'Les données sont conservées tant que le compte est actif, puis supprimées ou anonymisées selon les obligations légales applicables.',
+    'Les projets, photos et préférences sont conservés tant que le compte est actif ou jusqu’à suppression par l’utilisateur. La suppression du compte efface le profil, les données applicatives associées et les fichiers cloud liés au compte lorsque la configuration serveur est active. Les données strictement nécessaires à la preuve d’un refus ou retrait de prospection peuvent être conservées sous une forme minimale pendant la durée légalement utile.',
   legal_privacyRightsTitle: 'Tes droits (RGPD)',
   legal_privacyRightsBody:
-    'Tu peux demander l’accès, la rectification, la suppression, l’opposition, et retirer ton consentement marketing à tout moment depuis l’app.',
+    'Conformément au RGPD, tu peux demander l’accès, la rectification, l’effacement, la limitation, la portabilité et l’opposition au traitement de tes données. Tu peux retirer ton consentement aux emails depuis le Profil à tout moment, sans effet sur la légalité des traitements déjà réalisés.',
   legal_privacyContactTitle: 'Contact',
-  legal_privacyContactBody: 'Pour toute demande RGPD ou support : support@feedai.app',
+  legal_privacyContactBody:
+    'Responsable de traitement : Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact support et RGPD : contact@feedaistudio.app',
   legal_openTerms: 'Ouvrir les Conditions d’utilisation',
   legal_termsServiceTitle: 'Objet du service',
   legal_termsServiceBody:
-    'FeedAI Studio aide à organiser un feed Instagram harmonieux (import, analyse, suggestions, légendes, planning). FeedAI Studio ne publie pas automatiquement sur Instagram.',
+    'FeedAI Studio aide à organiser un feed Instagram harmonieux : import, analyse visuelle, suggestions, légendes, planning et export. FeedAI Studio ne publie pas automatiquement sur Instagram.',
   legal_termsAccountTitle: 'Compte utilisateur',
   legal_termsAccountBody:
     'La connexion est requise pour utiliser et sauvegarder les fonctionnalités. Tu es responsable de la confidentialité de ton accès.',
   legal_termsUsageTitle: 'Usage autorisé',
   legal_termsUsageBody:
-    'Tu garantis disposer des droits nécessaires sur les photos importées. Tu t’engages à ne pas utiliser le service pour du contenu illégal.',
+    'Tu garantis disposer des droits nécessaires sur les photos importées et tu t’engages à ne pas utiliser le service pour du contenu illégal, discriminatoire, violent ou portant atteinte aux droits d’autrui. Les retouches autorisées restent limitées à la lumière, aux couleurs, au contraste, au grain, à l’ambiance et au cadrage.',
   legal_termsAvailabilityTitle: 'Disponibilité',
   legal_termsAvailabilityBody:
     'Le service peut évoluer, être interrompu ou limité temporairement pour maintenance, sécurité ou amélioration.',
   legal_termsDeleteTitle: 'Suppression de compte',
   legal_termsDeleteBody:
-    'Tu peux supprimer ton compte directement dans l’app (Profil > Paramètres > Supprimer mon compte).',
-  legal_termsContactBody: 'Questions légales ou support : support@feedai.app',
+    'Tu peux supprimer ton compte directement dans l’app (Profil > Paramètres > Supprimer mon compte). Cette action lance la suppression des données applicatives et fichiers cloud associés au compte. Les copies locales présentes dans la galerie de l’appareil restent sous ton contrôle.',
+  legal_termsContactBody:
+    'Éditrice et directrice de la publication : Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact : contact@feedaistudio.app',
   legal_openPrivacy: 'Voir la politique de confidentialité',
   notFound_title: 'Introuvable',
   notFound_message: 'Cette page n’existe pas.',
@@ -612,7 +616,7 @@ const fr = {
   publish_manualNote: ' · {count} créneau(x) personnalisé(s) conservé(s)',
   publish_launchTitle: 'Plan Lancement',
   publish_launchBody:
-    'Rythme dense, jusqu’à 5 posts par semaine.',
+    'Rythme dense : FeedAI planifie les photos disponibles, sans exiger 5 posts.',
   publish_notificationsUnavailableTitle: 'Rappels indisponibles',
   publish_notificationsUnavailableBody:
     'Les notifications sont temporairement désactivées.',
@@ -763,17 +767,18 @@ const en: Record<keyof typeof fr, string> = {
   profile_signOut: 'Sign out',
   profile_signingOut: 'Signing out…',
   profile_language: 'Language',
-  profile_languageHint: 'Follows the phone by default.',
+  profile_languageHint: 'follows the phone language',
   profile_settings: 'Settings & compliance',
   profile_settingsA11y: 'Show or hide settings and compliance',
-  profile_marketing: 'Marketing emails',
+  profile_marketing: 'Tips & product emails',
   profile_marketingHint:
-    'FeedAI Studio news, tips, and offers. Optional and can be turned off anytime.',
+    'Receive practical feed tips, useful product updates, and occasional FeedAI offers. Optional and can be turned off anytime.',
   profile_privacy: 'Privacy policy',
   profile_terms: 'Terms of use',
   profile_deleteAccount: 'Delete my account',
   profile_deletingAccount: 'Deleting…',
   profile_feedsTitle: 'My feeds ({count})',
+  profile_feedPlanned: 'Scheduled',
   profile_noFeeds: 'No feed yet. Start one from the Import tab.',
   profile_open: 'Open',
   profile_deleteFeedTitle: 'Delete this feed?',
@@ -815,7 +820,8 @@ const en: Record<keyof typeof fr, string> = {
   auth_securePreparing: 'Secure login is being prepared.',
   auth_termsConsent: 'I accept the Terms of use (required).',
   auth_privacyConsent: 'I accept the Privacy policy (required).',
-  auth_marketingConsent: 'I agree to receive FeedAI Studio tips and offers (optional).',
+  auth_marketingConsent:
+    'I would like to receive FeedAI tips, useful product updates, and occasional offers by email (optional).',
   auth_readTerms: 'Read Terms',
   auth_readPrivacy: 'Read Privacy policy',
   auth_termsShort: 'Terms',
@@ -1059,38 +1065,40 @@ const en: Record<keyof typeof fr, string> = {
   legal_updated: 'Updated: May 2026',
   legal_privacyDataTitle: 'Collected data',
   legal_privacyDataBody:
-    'FeedAI Studio may process: email, optional name, avatar, imported photos, AI analyses, generated feeds, style/publishing preferences, and marketing consent.',
+    'FeedAI Studio processes only the data needed to provide the service: email, account identifiers, name and avatar if provided, imported photos, edited images, AI analyses, generated feeds, style and publishing preferences, language settings, local reminders, legal consents, and email preferences.',
   legal_privacyPurposeTitle: 'Purposes',
   legal_privacyPurposeBody:
-    'This data is used to provide AI analysis, save your projects, improve service stability, and send emails only when you gave explicit consent.',
+    'This data is used to create and save your feed, apply authorized styles (light, color, contrast, grain, ambience), prepare exports and reminders, secure the account, monitor technical stability, and send emails only with your explicit consent.',
   legal_privacyStorageTitle: 'Storage',
   legal_privacyStorageBody:
-    'Data is stored securely. Some analyses may use partner services strictly to run the requested features.',
+    'Account data is hosted in Supabase. AI processing may be sent to technical providers, including OpenAI, strictly to run the requested features. Secret keys stay server-side. Cloud files are isolated by account; local photos remain in the device gallery.',
   legal_privacyRetentionTitle: 'Retention period',
   legal_privacyRetentionBody:
-    'Data is kept while the account is active, then deleted or anonymized according to applicable legal obligations.',
+    'Projects, photos, and preferences are kept while the account is active or until the user deletes them. Account deletion removes the profile, related app data, and account-linked cloud files when the server configuration is active. Data strictly needed to prove an opt-out or withdrawal from email communications may be kept in minimal form for the legally useful period.',
   legal_privacyRightsTitle: 'Your rights (GDPR)',
   legal_privacyRightsBody:
-    'You can request access, correction, deletion, objection, and withdraw marketing consent at any time from the app.',
+    'Under the GDPR, you can request access, correction, erasure, restriction, portability, and objection to the processing of your data. You can withdraw email consent from Profile at any time, without affecting the lawfulness of processing already carried out.',
   legal_privacyContactTitle: 'Contact',
-  legal_privacyContactBody: 'For any GDPR or support request: support@feedai.app',
+  legal_privacyContactBody:
+    'Data controller: Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Support and GDPR contact: contact@feedaistudio.app',
   legal_openTerms: 'Open Terms of use',
   legal_termsServiceTitle: 'Service purpose',
   legal_termsServiceBody:
-    'FeedAI Studio helps organize a harmonious Instagram feed (import, analysis, suggestions, captions, planning). FeedAI Studio does not automatically publish on Instagram.',
+    'FeedAI Studio helps organize a harmonious Instagram feed: import, visual analysis, suggestions, captions, planning, and export. FeedAI Studio does not automatically publish on Instagram.',
   legal_termsAccountTitle: 'User account',
   legal_termsAccountBody:
     'Login is required to use and save features. You are responsible for keeping your access secure.',
   legal_termsUsageTitle: 'Allowed use',
   legal_termsUsageBody:
-    'You confirm that you have the necessary rights for imported photos. You agree not to use the service for illegal content.',
+    'You confirm that you have the necessary rights for imported photos and agree not to use the service for illegal, discriminatory, violent, or rights-infringing content. Authorized edits remain limited to light, color, contrast, grain, ambience, and framing.',
   legal_termsAvailabilityTitle: 'Availability',
   legal_termsAvailabilityBody:
     'The service may evolve, be interrupted, or be temporarily limited for maintenance, security, or improvement.',
   legal_termsDeleteTitle: 'Account deletion',
   legal_termsDeleteBody:
-    'You can delete your account directly in the app (Profile > Settings > Delete my account).',
-  legal_termsContactBody: 'Legal questions or support: support@feedai.app',
+    'You can delete your account directly in the app (Profile > Settings > Delete my account). This starts deletion of app data and cloud files linked to the account. Local copies in the device gallery remain under your control.',
+  legal_termsContactBody:
+    'Publisher and publication director: Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact: contact@feedaistudio.app',
   legal_openPrivacy: 'View the privacy policy',
   notFound_title: 'Not found',
   notFound_message: 'This page does not exist.',
@@ -1170,7 +1178,7 @@ const en: Record<keyof typeof fr, string> = {
   publish_manualNote: ' · {count} custom slot(s) kept',
   publish_launchTitle: 'Launch plan',
   publish_launchBody:
-    'Dense pace, up to 5 posts per week.',
+    'Dense pace: FeedAI schedules the photos available, without requiring 5 posts.',
   publish_notificationsUnavailableTitle: 'Reminders unavailable',
   publish_notificationsUnavailableBody: 'Notifications are temporarily disabled.',
   publish_notificationsBlockedSettings:

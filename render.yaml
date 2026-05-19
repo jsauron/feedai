@@ -24,7 +24,7 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: "https://feedai.app"
+        value: "https://feedaistudio.app"
       - key: CORS_ALLOW_CREDENTIALS
         value: "false"
       - key: ANALYZE_MAX_REQUESTS_PER_HOUR
@@ -70,4 +70,44 @@ services:
       - key: FEATURE_PUBLISHING_ENABLED
         value: "true"
       - key: FEATURE_BETA_ENABLED
+        value: "false"
+      - key: RETENTION_INACTIVE_MONTHS
+        value: "24"
+      - key: RETENTION_BATCH_SIZE
+        value: "50"
+      - key: RETENTION_DRY_RUN
+        value: "false"
+      - key: APPLE_CLIENT_ID
+        value: "com.jsauron.feedai"
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
+  - type: cron
+    name: feedai-retention-cleanup
+    runtime: python
+    rootDir: backend
+    schedule: "17 3 * * *"
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python -m scripts.purge_inactive_accounts
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ENVIRONMENT
+        value: "production"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_ACCOUNT_CLEANUP_TABLES
+        value: "feeds,feed_items,photos,analyses,captions,schedules,notifications,usage_logs"
+      - key: SUPABASE_USER_STORAGE_BUCKETS
+        value: "photos,feeds,avatars"
+      - key: RETENTION_INACTIVE_MONTHS
+        value: "24"
+      - key: RETENTION_BATCH_SIZE
+        value: "50"
+      - key: RETENTION_DRY_RUN
         value: "false"

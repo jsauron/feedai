@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { useTranslation } from '@/lib/language';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
-import { upsertProfileCompliance } from '@/lib/user-compliance';
+import { touchLastSeen, upsertProfileCompliance } from '@/lib/user-compliance';
 import { useRouter } from 'expo-router';
 
 type Props = {
@@ -77,7 +77,19 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
       const { data, error } =
         mode === 'login'
           ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-          : await supabase.auth.signUp({ email: email.trim(), password });
+          : await supabase.auth.signUp({
+              email: email.trim(),
+              password,
+              options: {
+                data: {
+                  marketing_consent: marketingConsent,
+                  terms_accepted: true,
+                  privacy_accepted: true,
+                  onboarding_completed: true,
+                  acquisition_source: 'mobile_app',
+                },
+              },
+            });
 
       if (error) throw error;
 
@@ -134,6 +146,14 @@ export function AuthForm({ mode, onSuccess, onSwitch }: Props) {
                   const user = getSupabase()?.auth.getUser();
                   void user?.then(async ({ data: auth }) => {
                     if (!auth.user) return;
+                    if (mode !== 'register') {
+                      try {
+                        await touchLastSeen();
+                      } catch {
+                        /* best effort */
+                      }
+                      return;
+                    }
                     try {
                       await upsertProfileCompliance({
                         user: auth.user,

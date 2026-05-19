@@ -30,8 +30,8 @@ export const CADENCE_PLANS: CadencePlanMeta[] = [
   {
     id: 'launch',
     label: 'Lancement',
-    tagline: 'Plus dense — 2–3 semaines max',
-    postsPerWeek: '5 / semaine max',
+    tagline: 'Plus dense — fonctionne même avec peu de photos',
+    postsPerWeek: 'Jusqu’à 5 / semaine',
     minGapLabel: '24 h minimum · jamais 2 le même jour',
     estimateWeeks: (n) => Math.max(1.5, Math.ceil(n / 5)),
   },

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { getStyleById } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import { deleteMyAccount } from '@/lib/account-api';
-import { signOut } from '@/lib/auth-oauth';
+import { getAppleAuthorizationCodeForAccountDeletion, signOut } from '@/lib/auth-oauth';
 import { getFeedDisplayName } from '@/lib/feed-display-name';
 import { getLanguagePreferenceLabel, useTranslation, type LanguagePreference } from '@/lib/language';
 import { clearLocalUserData } from '@/lib/local-user-data';
@@ -35,6 +35,7 @@ export default function ProfileScreen() {
   const feeds = useFeedStore((s) => s.feeds);
   const removeFeed = useFeedStore((s) => s.removeFeed);
   const renameFeed = useFeedStore((s) => s.renameFeed);
+  const publishPlans = usePublishStore((s) => s.plans);
   const [signingOut, setSigningOut] = useState(false);
   const [avatarOverrideUri, setAvatarOverrideUri] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -49,6 +50,13 @@ export default function ProfileScreen() {
   const account = getConnectedUserProfile(accountUser, avatarOverrideUri);
   const hasCustomAvatar = Boolean(avatarOverrideUri);
   const hasAvatar = Boolean(account.avatarUrl);
+  const metadataMarketingConsent =
+    (accountUser?.user_metadata as Record<string, unknown> | undefined)?.marketing_consent === true ||
+    (accountUser?.user_metadata as Record<string, unknown> | undefined)?.marketing_consent === 'true';
+  const languageSummary =
+    languagePreference === 'auto'
+      ? `${getLanguagePreferenceLabel(languagePreference)} - ${t('profile_languageHint')}`
+      : getLanguagePreferenceLabel(languagePreference);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +80,15 @@ export default function ProfileScreen() {
     void fetchMyProfileCompliance()
       .then((profile) => {
         if (!cancelled && profile) {
-          setMarketingConsentState(Boolean(profile.marketing_consent));
+          const enabled = Boolean(profile.marketing_consent || metadataMarketingConsent);
+          setMarketingConsentState(enabled);
+          if (metadataMarketingConsent && !profile.marketing_consent) {
+            void setMarketingConsent(true).catch(() => {
+              /* best effort: l'état profil reste cohérent à l'écran */
+            });
+          }
+        } else if (!cancelled) {
+          setMarketingConsentState(metadataMarketingConsent);
         }
       })
       .catch(() => {
@@ -81,7 +97,7 @@ export default function ProfileScreen() {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [metadataMarketingConsent, session]);
 
   const confirmDeleteFeed = (feedId: string, label: string) => {
     Alert.alert(
@@ -174,7 +190,8 @@ export default function ProfileScreen() {
   const handleDeleteAccount = async () => {
     setDeletingAccount(true);
     try {
-      await deleteMyAccount();
+      const appleAuthorizationCode = await getAppleAuthorizationCodeForAccountDeletion(accountUser);
+      await deleteMyAccount({ appleAuthorizationCode });
       await cancelAllScheduledLocalNotifications();
       clearLocalUserData();
       clearUser();
@@ -298,7 +315,7 @@ export default function ProfileScreen() {
           <View style={styles.settingsCopy}>
             <Text style={styles.cardTitle}>{t('profile_language')}</Text>
             <Text style={styles.settingsHint}>
-              {getLanguagePreferenceLabel(languagePreference)} · {t('profile_languageHint')}
+              {languageSummary}
             </Text>
           </View>
           <View style={styles.segmentedControl} accessibilityRole="tablist">
@@ -385,6 +402,11 @@ export default function ProfileScreen() {
               const style = getStyleById(feed.styleId);
               const styleLabel = style?.name ?? feed.styleId;
               const displayName = getFeedDisplayName(feed, feeds.length - index);
+              const feedPlan = publishPlans[feed.id];
+              const isScheduled = Boolean(
+                feedPlan?.autoScheduledAt ||
+                  Object.values(feedPlan?.schedules ?? {}).some((schedule) => schedule.scheduledAt),
+              );
               return (
                 <View key={feed.id} style={styles.row}>
                   <Pressable
@@ -395,9 +417,16 @@ export default function ProfileScreen() {
                     }
                     delayLongPress={400}
                     accessibilityHint={t('profile_longPressRename')}>
-                    <Text style={styles.rowTitle}>
-                      {style?.emoji} {displayName}
-                    </Text>
+                    <View style={styles.rowTitleLine}>
+                      <Text style={styles.rowTitle}>
+                        {style?.emoji} {displayName}
+                      </Text>
+                      {isScheduled ? (
+                        <View style={styles.plannedBadge}>
+                          <Text style={styles.plannedBadgeText}>{t('profile_feedPlanned')}</Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Text style={styles.rowMeta}>
                       {styleLabel} · {feed.photos.length}{' '}
                       {t(feed.photos.length > 1 ? 'common_photos' : 'common_photo')} ·{' '}
@@ -590,10 +619,31 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowMain: { gap: 4 },
+  rowTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   rowTitle: {
+    flexShrink: 1,
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 15,
     color: theme.text.primary,
+  },
+  plannedBadge: {
+    minHeight: 24,
+    justifyContent: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    backgroundColor: 'rgba(50, 185, 110, 0.16)',
+    borderWidth: 1,
+    borderColor: theme.success,
+  },
+  plannedBadgeText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    color: theme.success,
   },
   rowMeta: {
     fontFamily: 'DMSans_400Regular',

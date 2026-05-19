@@ -171,14 +171,17 @@ const styles = StyleSheet.create({
   },
   feedPreviewWrap: {
     position: 'relative',
+    alignItems: 'center',
   },
   feedOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(10,10,10,0.44)',
+    zIndex: 2,
   },
   feedOverlayButton: {
+    alignSelf: 'center',
     minHeight: 46,
     paddingVertical: 12,
     paddingHorizontal: 18,

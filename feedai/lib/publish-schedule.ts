@@ -78,26 +78,14 @@ function countInRollingWeek(dates: Date[], anchor: Date): number {
   return dates.filter((d) => d.getTime() > start && d.getTime() <= end).length;
 }
 
-/** Score un jour pour choisir le créneau le plus propice (Insights / heures de pointe). */
-function scoreDayOfWeek(dow: DayOfWeek, effective: InsightsHours): number {
-  const slot = effective[dow] ?? defaultTimeForDow(dow);
-  let score = effective[dow] ? 24 : 8;
-  if (slot.hour >= 17 && slot.hour <= 21) score += 6;
-  if (dow >= 1 && dow <= 5) score += 2;
-  if (dow === 6 || dow === 0) score += 1;
-  return score;
-}
-
-/** Parmi les jours autorisés, choisit le prochain créneau optimal (pas seulement le premier). */
-function advanceToBestAllowedDow(
+/** Parmi les jours autorisés, choisit le prochain créneau valide sans imposer un nombre minimal de posts. */
+function advanceToNextAllowedDow(
   cursor: Date,
   allowedDows: DayOfWeek[],
   effective: InsightsHours,
 ): Date {
   const minAt = Date.now() + MIN_FUTURE_MS;
   const baseDay = startOfDay(cursor);
-
-  let best: { at: Date; score: number } | null = null;
 
   for (let offset = 0; offset < 21; offset++) {
     const day = new Date(baseDay);
@@ -107,18 +95,8 @@ function advanceToBestAllowedDow(
 
     const candidate = resolvePublicationTime(day, effective);
     if (candidate.getTime() < minAt) continue;
-
-    const score = scoreDayOfWeek(dow, effective);
-    if (
-      !best ||
-      score > best.score ||
-      (score === best.score && candidate.getTime() < best.at.getTime())
-    ) {
-      best = { at: candidate, score };
-    }
+    return candidate;
   }
-
-  if (best) return best.at;
 
   const fallback = new Date(baseDay);
   fallback.setDate(fallback.getDate() + 1);
@@ -192,10 +170,10 @@ export function buildCadenceSchedule(
     if (pub?.isCarousel) carouselIndices.push(idx);
   });
 
-  let cursor = advanceToBestAllowedDow(new Date(startFrom), rules.allowedDows, effective);
+  let cursor = advanceToNextAllowedDow(new Date(startFrom), rules.allowedDows, effective);
   if (placed.length > 0) {
     const last = placed[placed.length - 1];
-    cursor = advanceToBestAllowedDow(
+    cursor = advanceToNextAllowedDow(
       new Date(last.getTime() + rules.minGapMs),
       rules.allowedDows,
       effective,
@@ -206,7 +184,7 @@ export function buildCadenceSchedule(
     let attempts = 0;
     while (attempts < 120) {
       if (!rules.allowedDows.includes(cursor.getDay() as DayOfWeek)) {
-        cursor = advanceToBestAllowedDow(
+        cursor = advanceToNextAllowedDow(
           new Date(cursor.getTime() + 24 * 60 * 60 * 1000),
           rules.allowedDows,
           effective,
@@ -222,7 +200,7 @@ export function buildCadenceSchedule(
         placed.push(candidate);
         placed.sort((a, b) => a.getTime() - b.getTime());
         if (pub.isCarousel) carouselIndices.push(placed.length - 1);
-        cursor = advanceToBestAllowedDow(
+        cursor = advanceToNextAllowedDow(
           new Date(candidate.getTime() + rules.minGapMs),
           rules.allowedDows,
           effective,
@@ -230,7 +208,7 @@ export function buildCadenceSchedule(
         break;
       }
 
-      cursor = advanceToBestAllowedDow(
+      cursor = advanceToNextAllowedDow(
         new Date(cursor.getTime() + 24 * 60 * 60 * 1000),
         rules.allowedDows,
         effective,

@@ -18,18 +18,19 @@
 - [x] Écran Privacy Policy in-app (`/privacy`).
 - [x] Écran Terms of Service in-app (`/terms`).
 - [x] Liens légaux visibles onboarding, auth et settings.
-- [x] Suppression compte disponible directement dans l’app (exigence Apple).
+- [x] Suppression compte disponible directement dans l’app (exigence Apple), avec révocation Apple configurée côté backend.
 - [x] Descriptions iOS permissions explicites dans `app.json`.
 - [x] Aucun secret service role côté mobile.
 - [x] Flux OAuth Apple/Google conservé + callback deep link.
 - [x] Notifications locales dédiées aux rappels publication.
+- [x] Pages légales publiques prévues sur `https://feedaistudio.app/privacy`, `/terms`, `/legal`.
 
 ## Review Notes (template)
 
 1. FeedAI aide à organiser un feed Instagram harmonieux (import, analyse IA, génération feed, captions, planning).
 2. L’app **ne publie pas directement** sur Instagram : elle prépare les contenus et rappels.
 3. Auth requise pour usage et sauvegarde; suppression compte disponible dans Profil > Paramètres.
-4. Permissions demandées: Photos (import/export), Notifications (rappels), Caméra (si ajout direct).
+4. Permissions demandées: Photos (import/export), Notifications (rappels).
 5. Compte test reviewer:
    - Email: `<to-fill>`
    - Password: `<to-fill>`

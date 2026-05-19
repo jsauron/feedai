@@ -1130,9 +1130,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: theme.border,
+    borderColor: 'rgba(224, 82, 82, 0.42)',
     padding: 10,
-    backgroundColor: theme.bg.card,
+    backgroundColor: 'rgba(224, 82, 82, 0.08)',
   },
   excludedSectionDropTarget: {
     borderColor: theme.accent.primary,
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
   excludedTitle: {
     fontFamily: 'DMSans_600SemiBold',
     fontSize: 13,
-    color: theme.text.secondary,
+    color: theme.error,
   },
   excludedHint: {
     fontFamily: 'DMSans_400Regular',
@@ -1181,7 +1181,7 @@ const styles = StyleSheet.create({
   },
   excludedOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(8, 8, 8, 0.62)',
+    backgroundColor: 'rgba(92, 18, 18, 0.58)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
@@ -1189,9 +1189,9 @@ const styles = StyleSheet.create({
   },
   excludedStripe: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.12,
+    opacity: 0.28,
     borderWidth: 1,
-    borderColor: theme.text.primary,
+    borderColor: theme.error,
     borderStyle: 'dashed',
   },
   excludedLabel: {

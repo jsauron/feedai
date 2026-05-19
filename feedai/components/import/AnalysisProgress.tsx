@@ -71,10 +71,18 @@ function computeProgressFraction(progress: PipelineProgressUpdate, stepCount: nu
   return base;
 }
 
-function computeVisualStep(progress: PipelineProgressUpdate, progressFraction: number): number {
+function computeVisualStep(
+  progress: PipelineProgressUpdate,
+  progressFraction: number,
+  running: boolean,
+  error?: string | null,
+): number {
   if (progress.step > 0) return progress.step;
-  if (progressFraction >= 0.56) return 2;
-  if (progressFraction >= 0.28) return 1;
+  if (error) return progress.step;
+  if (progressFraction >= 0.82 && !running) return 4;
+  if (progressFraction >= 0.66) return 3;
+  if (progressFraction >= 0.44) return 2;
+  if (progressFraction >= 0.22) return 1;
   return 0;
 }
 
@@ -128,6 +136,11 @@ export function AnalysisProgress({
   const totalEstimate = estimatePipelineSeconds(photoCount);
   const elapsedSec = (now - startedAt) / 1000;
   const remainingSec = Math.max(0, totalEstimate - elapsedSec);
+  const timeDrivenFraction =
+    running && !error
+      ? Math.min(0.86, elapsedSec / Math.max(10, totalEstimate))
+      : progressFraction;
+  const visualProgressFraction = Math.max(progressFraction, timeDrivenFraction);
 
   const etaText = useMemo(() => {
     if (!running || error) {
@@ -143,7 +156,10 @@ export function AnalysisProgress({
   }, [running, error, progress.step, photoCount, remainingSec, t]);
 
   const statusLine = buildStatusLine(progress, photoCount, t);
-  const visualStep = Math.max(displayStep, computeVisualStep(progress, progressFraction));
+  const visualStep = Math.max(
+    displayStep,
+    computeVisualStep(progress, visualProgressFraction, Boolean(running), error),
+  );
   const activeStep = Math.min(visualStep, steps.length - 1);
 
   return (
@@ -156,7 +172,7 @@ export function AnalysisProgress({
         <ActivityIndicator color={theme.accent.primary} style={styles.spinner} />
       ) : null}
 
-      <ProgressBar progress={progressFraction} />
+      <ProgressBar progress={visualProgressFraction} />
 
       <View style={styles.steps}>
         {steps.map((step, i) => {

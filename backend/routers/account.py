@@ -4,12 +4,18 @@ from typing import Any, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from core.config import get_settings
 from deps.auth import require_api_user_payload
-from services.supabase import service_headers
+from services.account_cleanup import delete_user_account
+from services.apple_auth import revoke_apple_authorization_code
 
 router = APIRouter()
+
+
+class AccountDeleteRequest(BaseModel):
+    apple_authorization_code: str | None = Field(default=None, max_length=4096)
 
 
 def _supabase_base() -> str:
@@ -20,95 +26,9 @@ def _service_role() -> str:
     return get_settings().supabase_service_role_key
 
 
-def _cleanup_tables() -> list[str]:
-    return get_settings().supabase_account_cleanup_tables
-
-
-def _storage_buckets() -> list[str]:
-    return get_settings().supabase_user_storage_buckets
-
-
-def _service_headers(service_role: str) -> dict[str, str]:
-    return service_headers()
-
-
-async def _delete_table_rows(
-    client: httpx.AsyncClient,
-    base: str,
-    headers: dict[str, str],
-    table: str,
-    user_id: str,
-) -> None:
-    await client.delete(
-        f"{base}/rest/v1/{table}",
-        params={"user_id": f"eq.{user_id}"},
-        headers={**headers, "Prefer": "return=minimal"},
-    )
-
-
-async def _delete_profile_row(
-    client: httpx.AsyncClient,
-    base: str,
-    headers: dict[str, str],
-    user_id: str,
-) -> None:
-    await client.delete(
-        f"{base}/rest/v1/profiles",
-        params={"id": f"eq.{user_id}"},
-        headers={**headers, "Prefer": "return=minimal"},
-    )
-
-
-async def _cleanup_storage_prefix(
-    client: httpx.AsyncClient,
-    base: str,
-    headers: dict[str, str],
-    bucket: str,
-    user_id: str,
-) -> None:
-    await _delete_storage_prefix(client, base, headers, bucket, f"{user_id}/")
-    await _delete_storage_prefix(client, base, headers, bucket, f"users/{user_id}/")
-
-
-async def _delete_storage_prefix(
-    client: httpx.AsyncClient,
-    base: str,
-    headers: dict[str, str],
-    bucket: str,
-    prefix: str,
-) -> None:
-    list_res = await client.post(
-        f"{base}/storage/v1/object/list/{bucket}",
-        headers=headers,
-        json={"prefix": prefix, "limit": 1000, "offset": 0},
-    )
-    if list_res.status_code >= 400:
-        return
-    objects = list_res.json()
-    if not isinstance(objects, list) or not objects:
-        return
-    paths = []
-    for item in objects:
-        if not isinstance(item, dict):
-            continue
-        name = item.get("name")
-        if isinstance(name, str) and name:
-            path = f"{prefix}{name}"
-            if item.get("id") is None:
-                await _delete_storage_prefix(client, base, headers, bucket, f"{path}/")
-            else:
-                paths.append(path)
-    if not paths:
-        return
-    for path in paths:
-        await client.delete(
-            f"{base}/storage/v1/object/{bucket}/{path}",
-            headers=headers,
-        )
-
-
 @router.post("/api/account/delete")
 async def delete_account(
+    body: AccountDeleteRequest,
     user: Optional[dict[str, Any]] = Depends(require_api_user_payload),
 ):
     if not user:
@@ -126,23 +46,22 @@ async def delete_account(
             detail="Suppression compte indisponible (configuration serveur incomplète).",
         )
 
-    headers = _service_headers(service_role)
-
     async with httpx.AsyncClient(timeout=20.0) as client:
-        for table in _cleanup_tables():
-            await _delete_table_rows(client, base, headers, table, user_id)
-        await _delete_profile_row(client, base, headers, user_id)
-        for bucket in _storage_buckets():
-            await _cleanup_storage_prefix(client, base, headers, bucket, user_id)
+        if body.apple_authorization_code:
+            try:
+                await revoke_apple_authorization_code(client, body.apple_authorization_code)
+            except RuntimeError:
+                raise HTTPException(
+                    status_code=502,
+                    detail="Révocation Apple indisponible. Réessaie dans un instant.",
+                ) from None
 
-        delete_res = await client.delete(
-            f"{base}/auth/v1/admin/users/{user_id}",
-            headers=headers,
-        )
-        if delete_res.status_code >= 400:
+        try:
+            await delete_user_account(client, user_id)
+        except RuntimeError:
             raise HTTPException(
                 status_code=502,
                 detail="Impossible de supprimer le compte utilisateur côté Auth.",
-            )
+            ) from None
 
     return {"ok": True, "deleted_user_id": user_id}

@@ -3,6 +3,6 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "node -e \"console.log('Static site: no build step')\""
+    "build": "mkdir -p public && cp index.html privacy.html terms.html legal.html styles.css public/"
   }
 }

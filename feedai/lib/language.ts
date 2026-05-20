@@ -515,7 +515,7 @@ const fr = {
     'Conformément au RGPD, tu peux demander l’accès, la rectification, l’effacement, la limitation, la portabilité et l’opposition au traitement de tes données. Tu peux retirer ton consentement aux emails depuis le Profil à tout moment, sans effet sur la légalité des traitements déjà réalisés.',
   legal_privacyContactTitle: 'Contact',
   legal_privacyContactBody:
-    'Responsable de traitement : Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact support et RGPD : contact@feedaistudio.app',
+    'Responsable de traitement : Jeanne Sauron, entrepreneure individuelle, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact support et RGPD : contact@feedaistudio.app',
   legal_openTerms: 'Ouvrir les Conditions d’utilisation',
   legal_termsServiceTitle: 'Objet du service',
   legal_termsServiceBody:
@@ -533,7 +533,7 @@ const fr = {
   legal_termsDeleteBody:
     'Tu peux supprimer ton compte directement dans l’app (Profil > Paramètres > Supprimer mon compte). Cette action lance la suppression des données applicatives et fichiers cloud associés au compte. Les copies locales présentes dans la galerie de l’appareil restent sous ton contrôle.',
   legal_termsContactBody:
-    'Éditrice et directrice de la publication : Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact : contact@feedaistudio.app',
+    'Éditrice et directrice de la publication : Jeanne Sauron, entrepreneure individuelle, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact : contact@feedaistudio.app',
   legal_openPrivacy: 'Voir la politique de confidentialité',
   notFound_title: 'Introuvable',
   notFound_message: 'Cette page n’existe pas.',
@@ -1080,7 +1080,7 @@ const en: Record<keyof typeof fr, string> = {
     'Under the GDPR, you can request access, correction, erasure, restriction, portability, and objection to the processing of your data. You can withdraw email consent from Profile at any time, without affecting the lawfulness of processing already carried out.',
   legal_privacyContactTitle: 'Contact',
   legal_privacyContactBody:
-    'Data controller: Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Support and GDPR contact: contact@feedaistudio.app',
+    'Data controller: Jeanne Sauron, sole proprietor, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Support and GDPR contact: contact@feedaistudio.app',
   legal_openTerms: 'Open Terms of use',
   legal_termsServiceTitle: 'Service purpose',
   legal_termsServiceBody:
@@ -1098,7 +1098,7 @@ const en: Record<keyof typeof fr, string> = {
   legal_termsDeleteBody:
     'You can delete your account directly in the app (Profile > Settings > Delete my account). This starts deletion of app data and cloud files linked to the account. Local copies in the device gallery remain under your control.',
   legal_termsContactBody:
-    'Publisher and publication director: Jeanne Sauron EI, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact: contact@feedaistudio.app',
+    'Publisher and publication director: Jeanne Sauron, sole proprietor, SIREN 892342858, 2 PL Georges Guillaume, 77500 Chelles, France. Contact: contact@feedaistudio.app',
   legal_openPrivacy: 'View the privacy policy',
   notFound_title: 'Not found',
   notFound_message: 'This page does not exist.',

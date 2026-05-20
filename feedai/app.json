@@ -18,9 +18,6 @@
       "usesAppleSignIn": true,
       "supportsTablet": true,
       "infoPlist": {
-        "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true
-        },
         "NSPhotoLibraryUsageDescription": "FeedAI Studio a besoin d’accéder à ta photothèque pour importer tes images et composer ton feed.",
         "NSPhotoLibraryAddUsageDescription": "FeedAI Studio peut enregistrer tes exports stylisés dans ta photothèque si tu le demandes.",
         "NSUserNotificationsUsageDescription": "FeedAI Studio utilise les notifications locales pour te rappeler tes créneaux de publication.",
@@ -68,6 +65,10 @@
     },
     "extra": {
       "router": {},
+      "websiteUrl": "https://www.feedaistudio.app",
+      "supportUrl": "https://www.feedaistudio.app",
+      "privacyPolicyUrl": "https://www.feedaistudio.app/privacy",
+      "termsUrl": "https://www.feedaistudio.app/terms",
       "eas": {
         "projectId": "9d8269ac-f284-4a46-aa7e-f8516ec7c189"
       }

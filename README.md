@@ -46,8 +46,8 @@ pip install -r requirements.txt
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-- Health : http://localhost:8000/health
-- Docs : http://localhost:8000/docs
+- Health local : `<LOCAL_API_URL>/health`
+- Docs locales : `<LOCAL_API_URL>/docs`
 - Sans `OPENAI_API_KEY` → scoring mock (suffisant pour tester)
 
 ## Déploiement Render
@@ -77,7 +77,7 @@ npm install
 npx expo start
 ```
 
-**iPhone physique** : `EXPO_PUBLIC_API_BASE_URL=http://IP_DU_MAC:8000` (pas `localhost`).
+**iPhone physique en dev** : utilise l'IP réseau du Mac dans `EXPO_PUBLIC_API_BASE_URL`, puis relance Expo.
 
 ## Parcours utilisateur
 

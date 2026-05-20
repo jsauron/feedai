@@ -5,7 +5,7 @@
 - Mac + iPhone sur le **même Wi‑Fi**
 - **Expo Go** installé (App Store)
 - Fichiers configurés :
-  - `feedai/.env` → `EXPO_PUBLIC_API_BASE_URL=http://IP_MAC:8000`
+  - `feedai/.env` → `EXPO_PUBLIC_API_BASE_URL=<URL_API_LOCALE_MAC>`
   - `backend/.env` → `OPENAI_API_KEY` (optionnel)
 
 Trouver l’IP du Mac :
@@ -44,8 +44,8 @@ Si échec réseau : `npx expo start --tunnel`
 ## Vérifications rapides (Mac)
 
 ```bash
-curl http://127.0.0.1:8000/health
-curl http://IP_MAC:8000/health
+curl <URL_API_LOCALE_MAC>/health
+curl <URL_API_LOCALE_IPHONE>/health
 ```
 
 Les deux doivent renvoyer `{"status":"ok"}`.
@@ -77,7 +77,7 @@ Les deux doivent renvoyer `{"status":"ok"}`.
 |----------|----------------|--------|
 | `analyze ← 500` | Bug backend | Lire traceback **Terminal A** |
 | `Internal Server Error` sans détail | Ancienne version | `git pull`, redémarrer uvicorn |
-| Bloqué sur analyse | `localhost` dans `.env` | IP Mac dans `feedai/.env`, relancer Expo |
+| Bloqué sur analyse | URL API locale inaccessible dans `.env` | IP Mac dans `feedai/.env`, relancer Expo |
 | Rien dans Terminal A | iPhone n’atteint pas le Mac | Même Wi‑Fi, firewall, `--tunnel` |
 | `Connexion impossible` | Backend arrêté | Relancer uvicorn |
 | Toutes photos rejetées | Scoring strict | Réessayer avec d’autres photos |

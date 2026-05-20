@@ -56,7 +56,7 @@ Render va demander les variables marquees `sync: false`. Renseigne-les sans les 
 
 ```text
 OPENAI_API_KEY=sk-...
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_URL=https://SUPABASE_PROJECT_REF.supabase.co
 SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
 ```
@@ -69,11 +69,11 @@ Dans **Render -> feedai-backend -> Environment**, garde cette base :
 OPENAI_API_KEY=sk-...
 ENVIRONMENT=production
 REQUIRE_API_AUTH=true
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_URL=https://SUPABASE_PROJECT_REF.supabase.co
 SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
 
-CORS_ORIGINS=https://feedaistudio.app
+CORS_ORIGINS=https://www.feedaistudio.app
 CORS_ALLOW_CREDENTIALS=false
 
 ANALYZE_MAX_REQUESTS_PER_HOUR=120
@@ -101,7 +101,7 @@ FEATURE_PUBLISHING_ENABLED=true
 FEATURE_BETA_ENABLED=false
 ```
 
-Pour une app React Native native, CORS n'est pas le controle principal, mais il faut quand meme eviter `*` en production pour les usages web, docs et futures surfaces navigateur. Si tu n'as pas encore de domaine web, mets temporairement le domaine Render ou ton futur domaine public, puis remplace-le par `https://feedaistudio.app`.
+Pour une app React Native native, CORS n'est pas le controle principal, mais il faut quand meme eviter `*` en production pour les usages web, docs et futures surfaces navigateur. En production, utilise le domaine public canonique `https://www.feedaistudio.app`.
 
 ## 4. Deployer et tester le backend
 
@@ -177,10 +177,12 @@ Variables EAS/Expo exactes a configurer pour TestFlight/App Store :
 
 ```text
 EXPO_PUBLIC_API_BASE_URL=https://feedai-backend.onrender.com
-EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-EXPO_PUBLIC_PRIVACY_POLICY_URL=https://feedaistudio.app/privacy
-EXPO_PUBLIC_TERMS_URL=https://feedaistudio.app/terms
+EXPO_PUBLIC_SUPABASE_URL=https://SUPABASE_PROJECT_REF.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=SUPABASE_ANON_PUBLIC_KEY
+EXPO_PUBLIC_PRIVACY_POLICY_URL=https://www.feedaistudio.app/privacy
+EXPO_PUBLIC_TERMS_URL=https://www.feedaistudio.app/terms
+EXPO_PUBLIC_SUPPORT_URL=https://www.feedaistudio.app
+EXPO_PUBLIC_WEBSITE_URL=https://www.feedaistudio.app
 ```
 
 Les variables `EXPO_PUBLIC_*` sont embarquees cote app. C'est normal pour `SUPABASE_ANON_KEY`, mais ne jamais y mettre `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`.
@@ -223,7 +225,7 @@ Pour un domaine custom, ajoute par exemple `api.feedaistudio.app` dans Render, c
 
 ```text
 EXPO_PUBLIC_API_BASE_URL=https://api.feedaistudio.app
-CORS_ORIGINS=https://feedaistudio.app
+CORS_ORIGINS=https://www.feedaistudio.app
 ```
 
 ## 8. Rollback

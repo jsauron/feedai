@@ -24,7 +24,7 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: "https://feedaistudio.app"
+        value: "https://www.feedaistudio.app"
       - key: CORS_ALLOW_CREDENTIALS
         value: "false"
       - key: ANALYZE_MAX_REQUESTS_PER_HOUR

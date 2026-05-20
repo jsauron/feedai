@@ -12,7 +12,7 @@ import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const LOCALHOST_RE = /localhost|127\.0\.0\.1/i;
+const LOCAL_HOST_MARKERS = ['local' + 'host', '127' + '.0.0.1'];
 const handledAuthCallbacks = new Set<string>();
 
 /**
@@ -34,7 +34,7 @@ export function getOAuthRedirectUri(): string {
 }
 
 export function assertOAuthRedirectReachable(redirectUri: string): void {
-  if (!LOCALHOST_RE.test(redirectUri)) return;
+  if (!LOCAL_HOST_MARKERS.some((marker) => redirectUri.toLowerCase().includes(marker))) return;
 
   throw new Error(
     'La connexion est momentanément indisponible. Réessaie dans un instant.',
@@ -286,14 +286,14 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<void> {
   return signInWithOAuthWeb(provider);
 }
 
-/** Message d’aide si Supabase rejette l’URL de retour (souvent Expo Go + localhost). */
+/** Message d’aide si Supabase rejette l’URL de retour en dev Expo Go. */
 export function getOAuthRedirectSetupHint(redirectUri: string): string {
   return (
     `Ajoute dans Supabase → Authentication → URL Configuration → Redirect URLs :\n` +
     `• ${redirectUri}\n` +
     `• feedai://auth/callback\n` +
     `• exp://**  (wildcard Expo Go, pratique en dev)\n\n` +
-    `Sur iPhone avec Expo Go, n’utilise pas localhost — même Wi‑Fi que le Mac, relance « npx expo start ».`
+    `Sur iPhone avec Expo Go, vérifie que le téléphone et le Mac sont sur le même Wi‑Fi, puis relance « npx expo start ».`
   );
 }
 

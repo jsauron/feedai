@@ -23,7 +23,7 @@
 - [x] Aucun secret service role côté mobile.
 - [x] Flux OAuth Apple/Google conservé + callback deep link.
 - [x] Notifications locales dédiées aux rappels publication.
-- [x] Pages légales publiques prévues sur `https://feedaistudio.app/privacy`, `/terms`, `/legal`.
+- [x] Pages légales publiques prévues sur `https://www.feedaistudio.app/privacy`, `/terms`, `/legal`, `/support`.
 
 ## Review Notes (template)
 
@@ -32,5 +32,4 @@
 3. Auth requise pour usage et sauvegarde; suppression compte disponible dans Profil > Paramètres.
 4. Permissions demandées: Photos (import/export), Notifications (rappels).
 5. Compte test reviewer:
-   - Email: `<to-fill>`
-   - Password: `<to-fill>`
+   - Email et mot de passe à renseigner dans App Store Connect avant soumission.

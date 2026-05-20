@@ -45,12 +45,12 @@ Restent volontairement présents :
 
 - `site`: `npm run build` OK.
 - Pages locales générées : `/privacy.html`, `/terms.html`, `/legal.html`, `/support.html` répondent 200 via serveur statique local.
-- Site live avant déploiement du commit :
+- Site live après déploiement :
   - `/` : 200 HTTPS.
   - `/privacy` : 200 HTTPS.
   - `/terms` : 200 HTTPS.
   - `/legal` : 200 HTTPS.
-  - `/support` : 404 tant que ce commit n'est pas déployé.
+  - `/support` : 200 HTTPS.
   - Le domaine apex redirige vers le domaine canonique `www`.
 - Mobile : `npx tsc --noEmit` OK.
 - Backend : `PYTHONPYCACHEPREFIX=/private/tmp/feedai-pycache python3 -m compileall -q backend` OK.
@@ -139,7 +139,6 @@ La suppression de compte est disponible dans Profil > Paramètres.
 ## Risques restants
 
 - Supabase redirects : à confirmer manuellement dans le dashboard avant soumission.
-- `/support` : sera live après déploiement Vercel du commit contenant cette page.
 - App Store Connect : Privacy Label, URL support, URL marketing, URL privacy et compte reviewer doivent être remplis manuellement.
 - TestFlight : refaire un build après ce commit, sinon le build actuel n'embarque pas les dernières URLs/configs.
 - Données EXIF GPS : décider entre déclaration App Store explicite ou suppression/coarsening de l'envoi latitude/longitude.

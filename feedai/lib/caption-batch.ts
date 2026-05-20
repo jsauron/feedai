@@ -3,9 +3,11 @@ import type { HashtagMode } from '@/constants/hashtags';
 import { fetchPhotoCaptions, fetchPhotoHashtags } from '@/lib/api';
 import { ensureCaptionsWithEmoji } from '@/lib/caption-emoji';
 import { getPhotosForSlot } from '@/lib/feed-utils';
+import { generateLocalCaptions } from '@/lib/local-captions';
+import type { AppLanguage } from '@/lib/language';
 import type { FeedPhoto, FeedSlot } from '@/stores/feedStore';
 
-const BATCH_SIZE = 2;
+const HASHTAG_BATCH_SIZE = 3;
 
 export type CaptionBatchTarget = {
   hero: FeedPhoto;
@@ -67,6 +69,9 @@ export async function generateMissingCaptionsForFeed(params: {
   tone: CaptionTone;
   captionCategory: CaptionCategory;
   hashtagMode?: HashtagMode;
+  language: AppLanguage;
+  /** Réservé aux régénérations explicites : le batch rapide utilise la banque locale embarquée. */
+  forceAi?: boolean;
   onProgress?: (p: CaptionBatchProgress) => void;
 }): Promise<CaptionBatchResult> {
   const targets = buildCaptionBatchTargets(params.slots, params.photos);
@@ -87,19 +92,33 @@ export async function generateMissingCaptionsForFeed(params: {
       total,
       currentLabel: target.hero.scores.category,
     });
+    const rawCaptions = params.forceAi
+      ? await fetchPhotoCaptions({
+          uri: target.hero.uri,
+          styleId: params.styleId,
+          styleName: params.styleName,
+          artisticDirection: params.artisticDirection,
+          category: target.hero.scores.category,
+          scoreReason: target.hero.scores.reason,
+          tone: params.tone,
+          captionCategory: params.captionCategory,
+          slotIndex: target.slotIndex,
+          slotKind: target.slotKind,
+          forceAi: true,
+        })
+      : generateLocalCaptions({
+          language: params.language,
+          styleId: params.styleId,
+          category: target.hero.scores.category,
+          scoreReason: target.hero.scores.reason,
+          tone: params.tone,
+          captionCategory: params.captionCategory,
+          slotIndex: target.slotIndex,
+          slotKind: target.slotKind,
+        });
+
     const captions = ensureCaptionsWithEmoji(
-      await fetchPhotoCaptions({
-        uri: target.hero.uri,
-        styleId: params.styleId,
-        styleName: params.styleName,
-        artisticDirection: params.artisticDirection,
-        category: target.hero.scores.category,
-        scoreReason: target.hero.scores.reason,
-        tone: params.tone,
-        captionCategory: params.captionCategory,
-        slotIndex: target.slotIndex,
-        slotKind: target.slotKind,
-      }),
+      rawCaptions,
       target.hero.scores.category,
       params.captionCategory,
     );
@@ -123,8 +142,8 @@ export async function generateMissingCaptionsForFeed(params: {
     params.onProgress?.({ done, total });
   };
 
-  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
-    const chunk = targets.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < targets.length; i += HASHTAG_BATCH_SIZE) {
+    const chunk = targets.slice(i, i + HASHTAG_BATCH_SIZE);
     await Promise.all(chunk.map((t) => runOne(t)));
   }
 

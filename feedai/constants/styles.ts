@@ -29,7 +29,26 @@ export type VisualStyle = {
   colorGrading: ColorGrading;
 };
 
+export const NO_STYLE_ID = 'no_style';
+
 export const VISUAL_STYLES: VisualStyle[] = [
+  {
+    id: NO_STYLE_ID,
+    name: 'Aucun style',
+    description: 'Photos originales, sans retouche appliquée',
+    artisticDirection:
+      'Aucune retouche : conserver les photos originales, organiser le feed uniquement par harmonie et rythme.',
+    emoji: '◎',
+    colorGrading: {
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      warmth: 0,
+      highlights: 0,
+      shadows: 0,
+      grain: 0,
+    },
+  },
   {
     id: 'natural_editorial',
     name: 'Natural Editorial',

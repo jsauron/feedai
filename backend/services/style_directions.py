@@ -9,6 +9,7 @@ from services.style_migration import resolve_style_id
 from services.style_presets import DEFAULT_STYLE_ID
 
 STYLE_ARTISTIC_DIRECTIONS: dict[str, str] = {
+    "no_style": "",
     "natural_editorial": (
         "Édito naturel : couleurs vraies, lumière magazine sans filtre lourd, authenticité premium."
     ),
@@ -49,6 +50,8 @@ STYLE_ARTISTIC_DIRECTIONS: dict[str, str] = {
 
 def get_artistic_direction_for_style(style_id: str) -> str:
     resolved = resolve_style_id(style_id)
+    if resolved == "no_style":
+        return ""
     return STYLE_ARTISTIC_DIRECTIONS.get(
         resolved, STYLE_ARTISTIC_DIRECTIONS[DEFAULT_STYLE_ID]
     )

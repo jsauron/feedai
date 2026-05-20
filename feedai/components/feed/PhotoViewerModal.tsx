@@ -37,6 +37,7 @@ import { fetchPhotoCaptions, fetchPhotoHashtags } from '@/lib/api';
 import { ensureCaptionsWithEmoji } from '@/lib/caption-emoji';
 import { formatHashtagBlock, joinCaptionAndHashtags } from '@/lib/hashtag-format';
 import { translate, useTranslation, type TranslationKey } from '@/lib/language';
+import { generateLocalCaptions } from '@/lib/local-captions';
 import { hasOriginalVersion } from '@/lib/original-storage';
 import type { FeedPhoto } from '@/stores/feedStore';
 
@@ -199,11 +200,11 @@ export function PhotoViewerModal({
   );
 
   const loadCaptions = useCallback(
-    async (photo: FeedPhoto, force = false) => {
+    async (photo: FeedPhoto, force = false, ignoreCache = false) => {
       const source = isCarousel ? captionAnchor : photo;
       if (!source) return;
 
-      if (!force && cachedCaptions(photo)?.length) {
+      if (!force && !ignoreCache && cachedCaptions(photo)?.length) {
         setCaptions(
           ensureCaptionsWithEmoji(
             cachedCaptions(photo)!,
@@ -215,21 +216,33 @@ export function PhotoViewerModal({
         return;
       }
       const requestId = ++captionRequestId.current;
-      setLoadingCaptions(true);
+      setLoadingCaptions(force);
       try {
-        const raw = await fetchPhotoCaptions({
-          uri: source.uri,
-          styleId,
-          styleName,
-          artisticDirection,
-          category: source.scores.category,
-          scoreReason: source.scores.reason,
-          tone,
-          captionCategory,
-          slotIndex,
-          slotKind: isCarousel ? 'carousel' : slotKind,
-          forceAi: force,
-        });
+        const effectiveSlotKind = isCarousel ? 'carousel' : slotKind;
+        const raw = force
+          ? await fetchPhotoCaptions({
+              uri: source.uri,
+              styleId,
+              styleName,
+              artisticDirection,
+              category: source.scores.category,
+              scoreReason: source.scores.reason,
+              tone,
+              captionCategory,
+              slotIndex,
+              slotKind: effectiveSlotKind,
+              forceAi: true,
+            })
+          : generateLocalCaptions({
+              language,
+              styleId,
+              category: source.scores.category,
+              scoreReason: source.scores.reason,
+              tone,
+              captionCategory,
+              slotIndex,
+              slotKind: effectiveSlotKind,
+            });
         if (requestId !== captionRequestId.current) return;
 
         const next = ensureCaptionsWithEmoji(raw, source.scores.category, captionCategory);
@@ -266,6 +279,7 @@ export function PhotoViewerModal({
       styleName,
       tone,
       captionCategory,
+      language,
       t,
     ],
   );
@@ -362,7 +376,7 @@ export function PhotoViewerModal({
       skipToneReload.current = false;
       return;
     }
-    void loadCaptions(current, true);
+    void loadCaptions(current, false, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- regen when tone changes
   }, [tone]);
 
@@ -375,7 +389,7 @@ export function PhotoViewerModal({
       skipCategoryReload.current = false;
       return;
     }
-    void loadCaptions(current, true);
+    void loadCaptions(current, false, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- regen when category changes
   }, [captionCategory]);
 

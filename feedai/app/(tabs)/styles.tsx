@@ -7,7 +7,7 @@ import { StyleCard } from '@/components/feed/StyleCard';
 import { GradeIntensityPanel } from '@/components/styles/GradeIntensityPanel';
 import { SCREEN_TOP_GAP } from '@/hooks/useScreenTopPadding';
 import { Button } from '@/components/ui/Button';
-import { getStyleById, VISUAL_STYLES } from '@/constants/styles';
+import { getStyleById, NO_STYLE_ID, VISUAL_STYLES } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import { useTranslation } from '@/lib/language';
 import { preloadStylePreviews } from '@/lib/style-preview-cache';
@@ -78,6 +78,7 @@ export default function StylesScreen() {
 
   const currentStyle = getStyleById(selectedStyleId);
   const currentStyleCopy = currentStyle ? getLocalizedStyleCopy(currentStyle, language) : null;
+  const noStyleSelected = selectedStyleId === NO_STYLE_ID;
   const recommendedStyleId = useMemo(() => {
     const source = isReanalyze ? reanalyzeFeed?.photos ?? [] : [];
     if (!source.length) return selectedStyleId;
@@ -134,17 +135,24 @@ export default function StylesScreen() {
           </View>
         ) : null}
 
-        <View style={styles.panelBlock}>
-          <GradeIntensityPanel
-            styleId={selectedStyleId}
-            previewSourceUri={previewUri}
-            intensity={gradeIntensity}
-            onIntensityChange={setGradeIntensity}
-          />
-          <Text style={styles.panelHint}>
-            {t('styles_panelHint')}
-          </Text>
-        </View>
+        {noStyleSelected ? (
+          <View style={styles.noStylePanel}>
+            <Text style={styles.noStyleTitle}>{t('styles_noStylePanelTitle')}</Text>
+            <Text style={styles.noStyleText}>{t('styles_noStylePanelBody')}</Text>
+          </View>
+        ) : (
+          <View style={styles.panelBlock}>
+            <GradeIntensityPanel
+              styleId={selectedStyleId}
+              previewSourceUri={previewUri}
+              intensity={gradeIntensity}
+              onIntensityChange={setGradeIntensity}
+            />
+            <Text style={styles.panelHint}>
+              {t('styles_panelHint')}
+            </Text>
+          </View>
+        )}
 
         <View style={styles.list}>
           {VISUAL_STYLES.map((s) => (
@@ -232,6 +240,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: theme.text.muted,
+  },
+  noStylePanel: {
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.border,
+    backgroundColor: theme.bg.card,
+  },
+  noStyleTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: theme.text.primary,
+  },
+  noStyleText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.text.secondary,
   },
   list: {
     gap: 12,

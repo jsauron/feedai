@@ -9,6 +9,11 @@ type StyleCopy = {
 
 const STYLE_COPY: Record<AppLanguage, Record<string, StyleCopy>> = {
   fr: {
+    no_style: {
+      name: 'Aucun style',
+      description: 'Photos originales, sans retouche appliquée',
+      signals: ['Original', 'Rapide', 'Sans filtre'],
+    },
     natural_editorial: {
       name: 'Natural Editorial',
       description: 'Couleurs fidèles, retouche légère',
@@ -56,6 +61,11 @@ const STYLE_COPY: Record<AppLanguage, Record<string, StyleCopy>> = {
     },
   },
   en: {
+    no_style: {
+      name: 'No style',
+      description: 'Original photos, no retouch applied',
+      signals: ['Original', 'Fast', 'No filter'],
+    },
     natural_editorial: {
       name: 'Natural Editorial',
       description: 'True colors, light retouching',

@@ -53,6 +53,8 @@ ALLOWED_IMAGE_TYPES = {
     "application/octet-stream",
 }
 
+NO_STYLE_ID = "no_style"
+
 
 def _is_image_upload(upload: UploadFile) -> bool:
     content_type = (upload.content_type or "").lower()
@@ -137,30 +139,39 @@ async def analyze_photos(
 
                 traits = analyze_image_traits(raw)
                 grade_category = str(traits.get("category", "lifestyle"))
-                graded_bytes = apply_color_grading(
-                    raw,
-                    style_id,
-                    artistic_direction,
-                    grade_category,
-                    grade_intensity=grade_intensity,
+                no_style = style_id.strip().lower() == NO_STYLE_ID
+                graded_bytes = (
+                    raw
+                    if no_style
+                    else apply_color_grading(
+                        raw,
+                        style_id,
+                        artistic_direction,
+                        grade_category,
+                        grade_intensity=grade_intensity,
+                    )
                 )
                 scores_dict = await score_image(graded_bytes, index, style_id, artistic_direction)
                 scores = PhotoScores(**normalize_scores(scores_dict))
-                storage_result = await upload_graded_image(
-                    graded_bytes,
-                    user_id=user_id,
-                    photo_id=photo_id,
+                storage_result = (
+                    None
+                    if no_style
+                    else await upload_graded_image(
+                        graded_bytes,
+                        user_id=user_id,
+                        photo_id=photo_id,
+                    )
                 )
                 graded_url = storage_result[0] if storage_result else None
                 storage_path = storage_result[1] if storage_result else None
-                if not graded_url and not settings.analyze_return_base64:
+                if not no_style and not graded_url and not settings.analyze_return_base64:
                     raise HTTPException(
                         status_code=503,
                         detail="Stockage image temporairement indisponible. Réessaie.",
                     )
                 graded_b64 = (
                     base64.b64encode(graded_bytes).decode("ascii")
-                    if settings.analyze_return_base64 or graded_url
+                    if not no_style and (settings.analyze_return_base64 or graded_url)
                     else None
                 )
             except HTTPException as exc:
@@ -223,6 +234,13 @@ async def preview_grade(
     grade_intensity = max(0.35, min(1.0, float(grade_intensity)))
 
     try:
+        if style_id.strip().lower() == NO_STYLE_ID:
+            return {
+                "graded_image_base64": base64.b64encode(raw).decode("ascii"),
+                "grade_intensity": grade_intensity,
+                "style_id": style_id,
+            }
+
         from services.mono_selection import analyze_image_traits
 
         traits = analyze_image_traits(raw)

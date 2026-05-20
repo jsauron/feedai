@@ -19,7 +19,7 @@ import {
   type CaptionTone,
 } from '@/constants/captions';
 import { DEFAULT_HASHTAG_MODE, type HashtagMode } from '@/constants/hashtags';
-import { getStyleById } from '@/constants/styles';
+import { getStyleById, NO_STYLE_ID } from '@/constants/styles';
 import {
   countSlotsMissingCaptions,
   generateMissingCaptionsForFeed,
@@ -199,6 +199,7 @@ export default function FeedDetailScreen() {
 
   const style = getStyleById(feed.styleId);
   const styleCopy = style ? getLocalizedStyleCopy(style, language) : null;
+  const noStyleFeed = feed.styleId === NO_STYLE_ID;
   const gradePercent = Math.round((feed.gradeIntensity ?? 0.85) * 100);
 
   const openViewer = (slotIndex: number, heroPhotoId: string) => {
@@ -388,6 +389,7 @@ export default function FeedDetailScreen() {
         tone: captionTone,
         captionCategory,
         hashtagMode,
+        language,
         onProgress: (p) => setBatchCaptionProgress(`${p.done} / ${p.total}`),
       });
       result.captions.forEach((captions, photoId) => {
@@ -468,9 +470,11 @@ export default function FeedDetailScreen() {
                 {styleCopy?.name ?? feed.styleId}
               </Text>
             </View>
-            <View style={styles.intensityBadge}>
-              <Text style={styles.intensityText}>{gradePercent}%</Text>
-            </View>
+            {!noStyleFeed ? (
+              <View style={styles.intensityBadge}>
+                <Text style={styles.intensityText}>{gradePercent}%</Text>
+              </View>
+            ) : null}
           </View>
           {styleCopy?.description ? (
             <Text style={styles.styleDescription}>{styleCopy.description}</Text>

@@ -155,6 +155,9 @@ const fr = {
     'Tu peux choisir un autre rendu.',
   styles_panelHint:
     'L’intensité s’applique à tout le feed.',
+  styles_noStylePanelTitle: 'Aucune retouche appliquée',
+  styles_noStylePanelBody:
+    'FeedAI organise le feed avec tes photos originales. Aucun aperçu ni export stylisé ne sera généré.',
   styles_generate: 'Générer mon feed ({count} photo{plural})',
   styles_reapplyButton: 'Ré-appliquer « {style} »',
 
@@ -280,7 +283,7 @@ const fr = {
     'Sélection intelligente des meilleures photos et color grading — uniquement lumière, couleurs et ambiance.',
   welcome_slide3Title: 'Ton feed prêt en quelques minutes',
   welcome_slide3Body:
-    'Importe jusqu’à 50 photos, choisis un style parmi 9 presets, ajuste et exporte en haute résolution.',
+    'Importe jusqu’à 50 photos, choisis un style ou garde les originaux, ajuste et exporte en haute résolution.',
   welcome_tagline: 'Ton feed Instagram, stylisé',
   welcome_next: 'Suivant',
   welcome_createAccount: 'Créer mon compte',
@@ -721,6 +724,9 @@ const en: Record<keyof typeof fr, string> = {
   styles_recommendationHint: 'You can still choose another look.',
   styles_panelHint:
     'Intensity applies to the whole feed.',
+  styles_noStylePanelTitle: 'No retouch applied',
+  styles_noStylePanelBody:
+    'FeedAI organizes the feed with your original photos. No styled preview or edited export will be generated.',
   styles_generate: 'Generate my feed ({count} photo{plural})',
   styles_reapplyButton: 'Reapply “{style}”',
 
@@ -845,7 +851,7 @@ const en: Record<keyof typeof fr, string> = {
     'Smart photo selection and color grading — only light, colors, and ambience.',
   welcome_slide3Title: 'Your feed ready in minutes',
   welcome_slide3Body:
-    'Import up to 50 photos, choose from 9 style presets, adjust, and export in high resolution.',
+    'Import up to 50 photos, choose a style or keep originals, adjust, and export in high resolution.',
   welcome_tagline: 'Your Instagram feed, styled',
   welcome_next: 'Next',
   welcome_createAccount: 'Create my account',

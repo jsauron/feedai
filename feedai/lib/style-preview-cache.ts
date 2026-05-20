@@ -1,5 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 
+import { NO_STYLE_ID } from '@/constants/styles';
 import { previewGrade } from '@/lib/api';
 import { saveGradedImageBase64 } from '@/lib/graded-storage';
 
@@ -70,10 +71,12 @@ async function previewThumbUri(sourceUri: string): Promise<string> {
 }
 
 export function getCachedStylePreview(request: StylePreviewRequest): string | null {
+  if (request.styleId === NO_STYLE_ID) return request.sourceUri;
   return memoryCache.get(previewKey(request)) ?? null;
 }
 
 export async function getStylePreview(request: StylePreviewRequest): Promise<string> {
+  if (request.styleId === NO_STYLE_ID) return request.sourceUri;
   const key = previewKey(request);
   const cached = memoryCache.get(key);
   if (cached) return cached;
@@ -107,7 +110,7 @@ export function preloadStylePreviews(
   gradeIntensity: number,
 ): void {
   if (!sourceUri) return;
-  const unique = Array.from(new Set(styleIds.filter(Boolean))).slice(0, 4);
+  const unique = Array.from(new Set(styleIds.filter((id) => id && id !== NO_STYLE_ID))).slice(0, 4);
   void unique.reduce<Promise<void>>(async (previous, styleId) => {
     await previous;
     try {

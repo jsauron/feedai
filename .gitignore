@@ -27,6 +27,7 @@ yarn-error.*
 .env
 .env.*
 !.env.example
+supabase/.temp/
 
 # macOS
 .DS_Store

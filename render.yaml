@@ -80,7 +80,7 @@ services:
       - key: APPLE_CLIENT_ID
         value: "com.jsauron.feedai"
       - key: APPLE_TEAM_ID
-        sync: false
+        value: "489Y4A3XVR"
       - key: APPLE_KEY_ID
         sync: false
       - key: APPLE_PRIVATE_KEY

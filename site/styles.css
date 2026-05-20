@@ -80,6 +80,7 @@ a:hover {
 .hero-heading {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: clamp(18px, 4vw, 30px);
 }
 
@@ -96,6 +97,7 @@ a:hover {
 
 .hero-copy {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .eyebrow {

@@ -77,15 +77,25 @@ a:hover {
   padding: 64px 0 44px;
 }
 
+.hero-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(18px, 4vw, 30px);
+}
+
 .hero-logo {
-  display: block;
-  width: clamp(76px, 18vw, 112px);
-  height: clamp(76px, 18vw, 112px);
+  flex: 0 0 auto;
+  width: clamp(72px, 12vw, 116px);
+  height: clamp(72px, 12vw, 116px);
   object-fit: cover;
-  border-radius: 18px;
-  margin: 0 0 20px;
+  border-radius: 20px;
+  margin-top: 4px;
   border: 1px solid rgba(201, 169, 110, 0.2);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+}
+
+.hero-copy {
+  min-width: 0;
 }
 
 .eyebrow {
@@ -190,7 +200,31 @@ h1 {
     padding-top: 42px;
   }
 
+  .hero-heading {
+    align-items: center;
+    gap: 14px;
+  }
+
+  .hero-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    margin-top: 0;
+  }
+
   .grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero-heading {
+    gap: 12px;
+  }
+
+  .hero-logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
   }
 }

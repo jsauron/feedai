@@ -6,6 +6,7 @@ node_modules/
 dist/
 web-build/
 feedai/dist-web-qa/
+site/public/
 
 # Native
 *.orig.*

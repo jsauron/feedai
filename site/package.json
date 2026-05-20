@@ -3,6 +3,6 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "mkdir -p public && cp index.html privacy.html terms.html legal.html styles.css public/"
+    "build": "mkdir -p public && cp index.html privacy.html terms.html legal.html styles.css favicon.png public/"
   }
 }

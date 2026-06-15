@@ -108,6 +108,8 @@ const fr = {
   home_empty:
     'Importe des photos, choisis un style, puis crée ton feed.',
   home_openFeed: 'Ouvrir ce feed',
+  home_planFeed: 'Planifier',
+  home_openPlanning: 'Voir le planning',
   home_reapplyStyle: 'Ré-appliquer un style',
   home_newFeed: 'Nouveau feed',
   home_start: 'Commencer',
@@ -216,6 +218,8 @@ const fr = {
   profile_deletingAccount: 'Suppression en cours…',
   profile_feedsTitle: 'Mes feeds ({count})',
   profile_feedPlanned: 'Planifié',
+  profile_feedPlan: 'Planifier',
+  profile_feedPlanning: 'Planning',
   profile_noFeeds: 'Aucun feed. Lance une création depuis l’onglet Importer.',
   profile_open: 'Ouvrir',
   profile_deleteFeedTitle: 'Supprimer ce feed ?',
@@ -344,6 +348,7 @@ const fr = {
   feed_addPhotos: 'Ajouter des photos',
   feed_limitReached: 'Limite atteinte ({count} photos)',
   feed_publishPlan: 'Planifier',
+  feed_openPlanning: 'Voir le planning',
   feed_export: 'Exporter',
   feed_deleteFeedButton: 'Supprimer ce feed',
   feed_splitTitle: 'Scinder ce carrousel ?',
@@ -385,6 +390,7 @@ const fr = {
   caption_category_decale: 'Décalé',
   caption_category_travel: 'Voyage',
   caption_category_intimate: 'Intime',
+  caption_category_quote: 'Citation',
   caption_tone_short: 'Courte',
   caption_tone_mood: 'Mood',
   caption_tone_story: 'Story',
@@ -434,11 +440,11 @@ const fr = {
   instagram_carouselNoCaption:
     'Tu peux ajouter une légende depuis le feed avant de partager.',
   instagram_carouselSaved:
-    '{count} photo{plural} enregistrée{plural} dans la galerie.',
+    '{count} photo{plural} enregistrée{plural} dans la galerie, album FeedAI Studio.',
   instagram_carouselInstructions:
-    'Dans Instagram, crée un carrousel et sélectionne les images dans l’ordre.',
+    'Dans Instagram : + > Publication > Sélection multiple, puis choisis les images FeedAI dans l’ordre.',
   instagram_carouselShareHint:
-    'La feuille de partage peut aussi aider image par image.',
+    'Important : le partage direct Instagram ne prend souvent que la première image d’un carrousel.',
   export_gallery: 'Galerie',
   export_photoSaved: 'Photo enregistrée.',
 
@@ -612,6 +618,10 @@ const fr = {
     'Ajuste l’heure de publication.',
   publish_saveSlot: 'Enregistrer ce créneau',
   publish_noFeed: 'Aucun feed',
+  publish_noFeedBody:
+    'Crée un feed ou sélectionne un feed existant pour préparer ton calendrier de publication.',
+  publish_createFeed: 'Créer un feed',
+  publish_selectFeed: 'Sélectionner un feed',
   publish_actionImpossible: 'Action impossible.',
   publish_optimizedTitle: 'Calendrier optimisé',
   publish_optimizedBody:
@@ -679,6 +689,8 @@ const en: Record<keyof typeof fr, string> = {
   home_empty:
     'Import photos, choose a style, then create your feed.',
   home_openFeed: 'Open this feed',
+  home_planFeed: 'Plan',
+  home_openPlanning: 'View planning',
   home_reapplyStyle: 'Reapply a style',
   home_newFeed: 'New feed',
   home_start: 'Start',
@@ -785,6 +797,8 @@ const en: Record<keyof typeof fr, string> = {
   profile_deletingAccount: 'Deleting…',
   profile_feedsTitle: 'My feeds ({count})',
   profile_feedPlanned: 'Scheduled',
+  profile_feedPlan: 'Plan',
+  profile_feedPlanning: 'Planning',
   profile_noFeeds: 'No feed yet. Start one from the Import tab.',
   profile_open: 'Open',
   profile_deleteFeedTitle: 'Delete this feed?',
@@ -912,6 +926,7 @@ const en: Record<keyof typeof fr, string> = {
   feed_addPhotos: 'Add photos',
   feed_limitReached: 'Limit reached ({count} photos)',
   feed_publishPlan: 'Plan',
+  feed_openPlanning: 'View planning',
   feed_export: 'Export',
   feed_deleteFeedButton: 'Delete this feed',
   feed_splitTitle: 'Split this carousel?',
@@ -953,6 +968,7 @@ const en: Record<keyof typeof fr, string> = {
   caption_category_decale: 'Witty',
   caption_category_travel: 'Travel',
   caption_category_intimate: 'Intimate',
+  caption_category_quote: 'Quote',
   caption_tone_short: 'Short',
   caption_tone_mood: 'Mood',
   caption_tone_story: 'Story',
@@ -1002,11 +1018,11 @@ const en: Record<keyof typeof fr, string> = {
   instagram_carouselNoCaption:
     'You can add a caption from the feed before sharing.',
   instagram_carouselSaved:
-    '{count} photo{plural} saved to your library.',
+    '{count} photo{plural} saved to your library, FeedAI Studio album.',
   instagram_carouselInstructions:
-    'In Instagram, create a carousel and select the images in order.',
+    'In Instagram: + > Post > Select multiple, then choose the FeedAI images in order.',
   instagram_carouselShareHint:
-    'The share sheet can also help image by image.',
+    'Important: direct Instagram sharing often keeps only the first carousel image.',
   export_gallery: 'Gallery',
   export_photoSaved: 'Photo saved.',
 
@@ -1177,6 +1193,10 @@ const en: Record<keyof typeof fr, string> = {
     'Adjust the publication time.',
   publish_saveSlot: 'Save this slot',
   publish_noFeed: 'No feed',
+  publish_noFeedBody:
+    'Create a feed or select an existing feed to prepare your publication calendar.',
+  publish_createFeed: 'Create a feed',
+  publish_selectFeed: 'Select a feed',
   publish_actionImpossible: 'Action failed.',
   publish_optimizedTitle: 'Calendar optimized',
   publish_optimizedBody:

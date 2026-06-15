@@ -33,6 +33,7 @@ function ensureCaptionEmoji(text: string, category: string, variant: number): st
 function voiceEmojiTargets(voice: string): { minimum: number; target: number } {
   switch (voice) {
     case 'minimal':
+    case 'quote':
       return { minimum: 0, target: 0 };
     case 'decale':
       return { minimum: 0, target: 1 };

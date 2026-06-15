@@ -3,7 +3,15 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 CaptionTone = Literal["short", "mood", "story"]
-CaptionCategory = Literal["minimal", "ambiance", "poetic", "decale", "travel", "intimate"]
+CaptionCategory = Literal[
+    "minimal",
+    "ambiance",
+    "poetic",
+    "decale",
+    "travel",
+    "intimate",
+    "quote",
+]
 
 
 class CaptionRequest(BaseModel):

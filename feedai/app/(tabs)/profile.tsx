@@ -448,6 +448,13 @@ export default function ProfileScreen() {
                     </Pressable>
                     <Pressable
                       style={styles.rowAction}
+                      onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}>
+                      <Text style={styles.link}>
+                        {isScheduled ? t('profile_feedPlanning') : t('profile_feedPlan')}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      style={styles.rowAction}
                       onPress={() => router.push(`/(tabs)/styles?feedId=${feed.id}`)}>
                       <Text style={styles.link}>{t('common_style')}</Text>
                     </Pressable>

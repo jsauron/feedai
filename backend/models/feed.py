@@ -9,8 +9,6 @@ class FeedPhotoInput(BaseModel):
     id: str
     scores: PhotoScores
     taken_at: Optional[int] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
     """Ordre de sélection galerie (0..n) — aide rafales si EXIF incomplet."""
     import_index: Optional[int] = None
 

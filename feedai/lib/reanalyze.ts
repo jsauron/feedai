@@ -51,8 +51,6 @@ export async function feedPhotosToImported(photos: FeedPhoto[]): Promise<Importe
       width: p.width,
       height: p.height,
       takenAt: p.takenAt,
-      latitude: p.latitude,
-      longitude: p.longitude,
       importIndex: p.importIndex ?? index,
       originalUri: p.originalUri ?? (sourceUri.includes(GRADED_DIR) ? undefined : sourceUri),
     });

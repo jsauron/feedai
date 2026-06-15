@@ -20,8 +20,6 @@ def _photo_context(photo: FeedPhotoInput) -> dict:
         "category": photo.scores.category,
         "reason": photo.scores.reason,
         "taken_at": photo.taken_at,
-        "latitude": photo.latitude,
-        "longitude": photo.longitude,
     }
 
 

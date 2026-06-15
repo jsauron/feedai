@@ -164,6 +164,135 @@ _DEFAULT_BANK: list[str] = [
     "Simple comme ça.",
 ]
 
+_VOICE_BANK: dict[tuple[str, str], list[str]] = {
+    ("minimal", "portrait"): [
+        "Portrait calme.",
+        "Lumière douce.",
+        "Ici.",
+        "Rien de trop.",
+        "Juste le moment.",
+        "Face au calme.",
+        "Un peu de silence.",
+        "Simple présence.",
+    ],
+    ("minimal", "selfie"): [
+        "Moi, là.",
+        "Simplement.",
+        "Aujourd'hui.",
+        "Sans filtre inutile.",
+        "Lumière du jour.",
+        "Petit point ici.",
+        "Ça suffit.",
+        "Au calme.",
+    ],
+    ("minimal", "landscape"): [
+        "Grand air.",
+        "Horizon.",
+        "Respirer.",
+        "Bleu calme.",
+        "Là-bas.",
+        "Le large.",
+        "Pause dehors.",
+        "Rien devant.",
+    ],
+    ("minimal", "lifestyle"): [
+        "Moment.",
+        "Simple.",
+        "Pause.",
+        "Rien de plus.",
+        "Le bon détail.",
+        "Petit calme.",
+        "Juste ça.",
+        "Dans le rythme.",
+    ],
+    ("minimal", "detail"): [
+        "Détail.",
+        "Texture.",
+        "Très peu.",
+        "L'essentiel.",
+        "Net.",
+        "La ligne.",
+        "Le geste.",
+        "Tout doux.",
+    ],
+    ("minimal", "sport"): [
+        "Encore.",
+        "Souffle.",
+        "Élan.",
+        "Après.",
+        "Tenir.",
+        "Avancer.",
+        "Un pas.",
+        "Repartir.",
+    ],
+    ("minimal", "animal"): [
+        "Avec lui.",
+        "Petit calme.",
+        "Présence douce.",
+        "Complice.",
+        "Tout va bien.",
+        "À deux.",
+        "Regard simple.",
+        "Le vrai luxe.",
+    ],
+    ("quote", "portrait"): [
+        "Le regard garde ce que les mots oublient.",
+        "Être soi reste une belle réponse.",
+        "La présence parle avant la phrase.",
+        "Ce qui est simple tient longtemps.",
+        "Le calme a toujours du style.",
+    ],
+    ("quote", "selfie"): [
+        "Être là, c'est déjà quelque chose.",
+        "On devient soi par petites touches.",
+        "Le vrai n'a pas besoin de forcer.",
+        "Aujourd'hui suffit pour commencer.",
+        "La lumière sait reconnaître les bons jours.",
+    ],
+    ("quote", "landscape"): [
+        "L'horizon remet les choses à leur place.",
+        "Les détours savent ouvrir la vue.",
+        "Le monde respire mieux au loin.",
+        "Chaque lumière a son heure.",
+        "Partir un peu change le regard.",
+    ],
+    ("quote", "lifestyle"): [
+        "La vie tient souvent dans un détail.",
+        "Le quotidien a ses petites scènes.",
+        "Moins de bruit, plus de vrai.",
+        "Les petits moments font les grands souvenirs.",
+        "La simplicité est une direction.",
+    ],
+    ("quote", "detail"): [
+        "Le détail révèle souvent l'ensemble.",
+        "Les petites choses parlent bas.",
+        "Rien n'est petit quand la lumière s'en mêle.",
+        "Ce qui compte se remarque doucement.",
+        "Un détail peut changer l'humeur.",
+    ],
+    ("quote", "sport"): [
+        "Un pas suffit pour relancer l'élan.",
+        "L'énergie revient en avançant.",
+        "Le mouvement remet les idées droites.",
+        "On respire mieux après l'effort.",
+        "La discipline a ses jours lumineux.",
+    ],
+    ("quote", "animal"): [
+        "La douceur se reconnaît vite.",
+        "Certains regards reposent le monde.",
+        "La présence suffit parfois.",
+        "Le bonheur a souvent quatre pattes.",
+        "La fidélité n'a pas besoin de grands mots.",
+    ],
+    ("quote", "default"): [
+        "Ce qui compte reste simple.",
+        "Le calme est une forme de luxe.",
+        "La beauté aime les détours.",
+        "Le hasard a parfois bon goût.",
+        "Tout passe, les images restent.",
+    ],
+}
+
 
 def generate_local_captions(
     *,
@@ -190,13 +319,16 @@ def generate_local_captions(
         cat = "lifestyle"
 
     family = _style_family(style_id, artistic_direction)
+    voice = (caption_category or "ambiance").strip().lower()
     pool = (
-        _CAPTION_BANK.get((cat, family))
+        _VOICE_BANK.get((voice, cat))
+        or _VOICE_BANK.get((voice, "default"))
+        or _CAPTION_BANK.get((cat, family))
         or _CAPTION_BANK.get((cat, "editorial"))
         or _DEFAULT_BANK
     )
 
-    seed_src = f"{cat}|{family}|{style_id}|{score_reason}|{artistic_direction}"
+    seed_src = f"{cat}|{family}|{voice}|{style_id}|{score_reason}|{artistic_direction}"
     if image_bytes:
         seed_src += hashlib.sha256(image_bytes).hexdigest()[:12]
     seed = int(hashlib.md5(seed_src.encode()).hexdigest()[:8], 16)

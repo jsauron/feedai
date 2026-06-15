@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 VALID_CATEGORIES = frozenset(
-    {"minimal", "ambiance", "poetic", "decale", "travel", "intimate"}
+    {"minimal", "ambiance", "poetic", "decale", "travel", "intimate", "quote"}
 )
 
 DEFAULT_CATEGORY = "ambiance"
@@ -37,6 +37,10 @@ def category_system_addon(category: str) -> str:
         "intimate": (
             "\nVOIX INTIME : diary, proximité, 1re personne possible, émotion douce sans pathos."
         ),
+        "quote": (
+            "\nVOIX CITATION : phrase courte façon proverbe, aphorisme ou référence pop originale. "
+            "N'utilise jamais de paroles de chanson protégées ni de citation attribuée récente."
+        ),
     }
     return addons[c]
 
@@ -50,6 +54,7 @@ def category_user_hint(category: str) -> str:
         "decale": "Voix décalée et esprit fin.",
         "travel": "Voix voyage / carnet de route.",
         "intimate": "Voix intime et personnelle.",
+        "quote": "Voix citation courte / référence pop originale.",
     }
     return hints.get(c, hints["ambiance"])
 
@@ -57,7 +62,7 @@ def category_user_hint(category: str) -> str:
 def emoji_target_for_category(category: str) -> tuple[int, int]:
     """(minimum, cible) d'emojis sur 3 légendes — appliqué par caption_emoji."""
     c = normalize_category(category)
-    if c == "minimal":
+    if c in ("minimal", "quote"):
         return 0, 0
     if c == "decale":
         return 0, 1

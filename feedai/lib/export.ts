@@ -19,6 +19,8 @@ export type ExportOptions = {
   includeWatermark?: boolean;
 };
 
+const FEEDAI_EXPORT_ALBUM = 'FeedAI Studio';
+
 async function readPhotoBytes(uri: string): Promise<Uint8Array> {
   const file = new File(uri);
   if (!file.exists) {
@@ -74,8 +76,25 @@ export async function saveSlotPhotosToLibrary(
     throw new Error('Autorise l’accès à la photothèque pour enregistrer les images.');
   }
   const slotPhotos = getPhotosForSlot(photos, slot);
+  const assets: MediaLibrary.Asset[] = [];
   for (const photo of slotPhotos) {
-    await MediaLibrary.saveToLibraryAsync(await instagramReadyUri(photo.uri));
+    const asset = await MediaLibrary.createAssetAsync(await instagramReadyUri(photo.uri));
+    assets.push(asset);
+  }
+  if (assets.length > 0) {
+    const existingAlbum = await MediaLibrary.getAlbumAsync(FEEDAI_EXPORT_ALBUM);
+    if (existingAlbum) {
+      await MediaLibrary.addAssetsToAlbumAsync(assets, existingAlbum, false);
+    } else {
+      const [first, ...rest] = assets;
+      await MediaLibrary.createAlbumAsync(FEEDAI_EXPORT_ALBUM, first, false);
+      if (rest.length > 0) {
+        const album = await MediaLibrary.getAlbumAsync(FEEDAI_EXPORT_ALBUM);
+        if (album) {
+          await MediaLibrary.addAssetsToAlbumAsync(rest, album, false);
+        }
+      }
+    }
   }
   return slotPhotos.length;
 }

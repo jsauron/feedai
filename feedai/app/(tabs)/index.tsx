@@ -9,6 +9,7 @@ import { useScreenTopPadding } from '@/hooks/useScreenTopPadding';
 import { theme } from '@/constants/theme';
 import { useTranslation } from '@/lib/language';
 import { useFeedStore } from '@/stores/feedStore';
+import { usePublishStore } from '@/stores/publishStore';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -17,7 +18,14 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const currentFeedId = useFeedStore((s) => s.currentFeedId);
   const feed = useFeedStore((s) => (currentFeedId ? s.getFeed(currentFeedId) : undefined));
+  const publishPlan = usePublishStore((s) => (feed?.id ? s.plans[feed.id] : undefined));
   const variant = feed?.variants[feed.activeVariantIndex];
+  const scheduledCount = useMemo(
+    () =>
+      Object.values(publishPlan?.schedules ?? {}).filter((schedule) => schedule.scheduledAt)
+        .length,
+    [publishPlan?.schedules],
+  );
 
   const steps = useMemo(
     () => [
@@ -91,6 +99,19 @@ export default function HomeScreen() {
 
         {feed ? (
           <View style={styles.ctaRow}>
+            <Button
+              title={t('home_planFeed')}
+              style={styles.cta}
+              onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
+            />
+            {scheduledCount > 0 ? (
+              <Button
+                title={t('home_openPlanning')}
+                variant="ghost"
+                style={styles.ctaSecondary}
+                onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
+              />
+            ) : null}
             <Button
               title={t('home_reapplyStyle')}
               variant="ghost"

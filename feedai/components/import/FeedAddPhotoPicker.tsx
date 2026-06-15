@@ -80,11 +80,10 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
         const out = await compressImage(asset.uri);
         const id = makePhotoId();
         const uri = await persistPhotoUri(out.uri, id);
-        const { takenAt, latitude, longitude } = extractPhotoMetadata(
+        const { takenAt } = extractPhotoMetadata(
           asset as {
             creationTime?: number;
             exif?: Record<string, unknown>;
-            location?: { latitude?: number; longitude?: number };
           },
         );
         next = [
@@ -95,8 +94,6 @@ export function FeedAddPhotoPicker({ maxPhotos, importIndexBase, photos, onChang
             width: out.width,
             height: out.height,
             takenAt,
-            latitude,
-            longitude,
             importIndex: importIndexBase + next.length,
           },
         ];

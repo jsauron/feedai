@@ -380,8 +380,6 @@ async function uploadBatch(
       height: local?.height ?? p.height ?? 0,
       scores: p.scores,
       takenAt: local?.takenAt,
-      latitude: local?.latitude,
-      longitude: local?.longitude,
       importIndex: local?.importIndex,
     });
   }
@@ -558,8 +556,6 @@ export async function generateFeedVariants(
           id: p.id,
           scores: p.scores,
           taken_at: p.takenAt ?? null,
-          latitude: p.latitude ?? null,
-          longitude: p.longitude ?? null,
           import_index: p.importIndex ?? index,
         })),
       }),

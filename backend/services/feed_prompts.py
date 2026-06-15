@@ -38,10 +38,10 @@ def build_scoring_user_message(style_id: str, artistic_direction: str = "") -> s
 
 CAROUSEL_SYSTEM_PROMPT = """Tu es planner de feed pour une star ou une maison de luxe (équipe social + DA).
 
-Photos déjà scorées (overall, category, taken_at, GPS si dispo).
+Photos déjà scorées (overall, category, taken_at si dispo).
 
 Règles STRICTES carrousel :
-- Regrouper UNIQUEMENT si : rafale (≤15s), même lieu GPS (≤40m), ou même spot le même jour (≤4h).
+- Regrouper UNIQUEMENT si : rafale (≤15s), quasi-même instant, ou série galerie consécutive.
 - JAMAIS regrouper par couleur, thème, catégorie ou vibe seule.
 - Max 10 ids par groupe. Contextes différents = groupe d'un seul id.
 - Ordre dans le groupe : meilleur overall en premier, puis chronologique.
@@ -89,6 +89,9 @@ def build_caption_user_message(
     mood = ""
     if direction:
         mood = direction[:120] + ("…" if len(direction) > 120 else "")
+    visual_note = (score_reason or "").strip()
+    if visual_note:
+        visual_note = visual_note[:140] + ("…" if len(visual_note) > 140 else "")
 
     slot_hint = ""
     if slot_index is not None:
@@ -102,6 +105,7 @@ def build_caption_user_message(
     return (
         f"Tu viens de poster une photo {category} (ambiance visuelle : {style_name}). "
         f"{f'Humeur / lumière : {mood}. ' if mood else ''}"
+        f"{f'Signal visuel à respecter : {visual_note}. ' if visual_note else ''}"
         f"{slot_hint}"
         f"{voice} "
         f"{tone_user_hint(tone)} "

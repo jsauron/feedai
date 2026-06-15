@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
-import { saveSlotPhotosToLibrary, shareForInstagram, shareSlotPhotos } from '@/lib/export';
+import { saveSlotPhotosToLibrary, shareForInstagram } from '@/lib/export';
 import { getPhotosForSlot } from '@/lib/feed-utils';
 import { joinCaptionAndHashtags } from '@/lib/hashtag-format';
 import { translate, useLanguageStore, type TranslationKey } from '@/lib/language';
@@ -57,6 +57,14 @@ async function confirmSingleShare(captionCopied: boolean): Promise<void> {
   });
 }
 
+async function openInstagramApp(): Promise<void> {
+  try {
+    await Linking.openURL('instagram://app');
+  } catch {
+    await Linking.openURL('https://www.instagram.com/');
+  }
+}
+
 /** Copie la 1ʳᵉ légende (+ hashtags) de la publication. */
 export async function copyPublicationCaption(
   photos: FeedPhoto[],
@@ -99,12 +107,11 @@ export async function openPublicationInInstagram(
     savedCount = await saveSlotPhotosToLibrary(photos, slot);
     if (savedCount > 0) {
       await confirmCarouselPrep(savedCount, captionCopied);
+      await openInstagramApp();
     }
   }
 
-  if (isCarousel) {
-    await shareSlotPhotos(photos, slot, slotIndex);
-  } else {
+  if (!isCarousel) {
     const photo = getPhotosForSlot(photos, slot)[0];
     if (!photo) throw new Error('Photo introuvable.');
     await confirmSingleShare(captionCopied);

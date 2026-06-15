@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from typing import Iterable, Optional
 
 from models.feed import FeedPhotoInput, FeedSlot
@@ -8,17 +7,12 @@ from models.feed import FeedPhotoInput, FeedSlot
 # Limites alignées sur Instagram
 INSTAGRAM_CAROUSEL_MAX = 10
 
-# Fenêtres temporelles (ms) — carrousels = quasi-même prise ou même lieu, pas « même vibe »
+# Fenêtres temporelles (ms) — carrousels = quasi-même prise ou même série, pas « même vibe »
 BURST_MS = 15_000  # rafale / burst (quasi identiques)
-# Série galerie sans EXIF/GPS : évite un carrousel géant sur 20+ imports consécutifs
+# Série galerie sans EXIF : évite un carrousel géant sur 20+ imports consécutifs
 IMPORT_ONLY_MAX_CHAIN = 8
-SAME_MOMENT_MS = 3 * 60_000  # même instant au même endroit
-SAME_SESSION_MS = 25 * 60_000  # même point GPS, session courte
-SAME_PLACE_DAY_MS = 4 * 60 * 60_000  # même spot le même jour (ex. monument, café)
-
-# Distances GPS (mètres)
-LOCATION_SAME_SPOT_M = 40  # même cadre / même lieu précis
-LOCATION_SAME_VENUE_M = 120  # même établissement (restaurant, salle)
+SAME_MOMENT_MS = 3 * 60_000  # même instant / mini-série
+SAME_SESSION_MS = 25 * 60_000  # session courte et photos adjacentes
 
 
 class _UnionFind:
@@ -37,31 +31,6 @@ class _UnionFind:
             self.parent[rb] = ra
 
 
-def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6_371_000
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = math.sin(dlat / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlon / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
-
-
-def _distance_m(a: FeedPhotoInput, b: FeedPhotoInput) -> Optional[float]:
-    if (
-        a.latitude is None
-        or a.longitude is None
-        or b.latitude is None
-        or b.longitude is None
-    ):
-        return None
-    return _haversine_m(a.latitude, a.longitude, b.latitude, b.longitude)
-
-
-def _same_place(a: FeedPhotoInput, b: FeedPhotoInput, max_m: float) -> bool:
-    dist = _distance_m(a, b)
-    return dist is not None and dist <= max_m
-
-
 def _effective_taken_at(photo: FeedPhotoInput) -> Optional[int]:
     """Horodatage EXIF réel uniquement — pas de delta synthétique via import_index."""
     if photo.taken_at is not None:
@@ -70,9 +39,7 @@ def _effective_taken_at(photo: FeedPhotoInput) -> Optional[int]:
 
 
 def _is_import_only_photo(photo: FeedPhotoInput) -> bool:
-    return photo.taken_at is None and (
-        photo.latitude is None or photo.longitude is None
-    )
+    return photo.taken_at is None
 
 
 def _split_import_only_groups(groups: list[list[FeedPhotoInput]]) -> list[list[FeedPhotoInput]]:
@@ -105,6 +72,18 @@ def _same_calendar_day(a: FeedPhotoInput, b: FeedPhotoInput) -> bool:
     return (a.taken_at // day_ms) == (b.taken_at // day_ms)
 
 
+def _adjacent_in_selection(
+    a: FeedPhotoInput,
+    b: FeedPhotoInput,
+    *,
+    index_a: int,
+    index_b: int,
+) -> bool:
+    if a.import_index is None or b.import_index is None:
+        return abs(index_a - index_b) == 1
+    return abs(a.import_index - b.import_index) == 1
+
+
 def _adjacent_in_import(a: FeedPhotoInput, b: FeedPhotoInput) -> bool:
     if a.import_index is None or b.import_index is None:
         return False
@@ -119,44 +98,23 @@ def _link_reason(
     index_b: int = 0,
 ) -> Optional[str]:
     """
-    Carrousel uniquement si preuve forte : rafale, même lieu GPS, ou quasi-même instant.
+    Carrousel uniquement si preuve forte : rafale, quasi-même instant ou série importée.
     Pas de regroupement par catégorie IA ou « ambiance » seule.
     """
-    _ = index_a, index_b
     dt = _time_delta_ms(a, b)
-    spot = _same_place(a, b, LOCATION_SAME_SPOT_M)
-    venue = _same_place(a, b, LOCATION_SAME_VENUE_M)
+    adjacent = _adjacent_in_selection(a, b, index_a=index_a, index_b=index_b)
 
     if dt is not None:
-        # Rafale : même lieu GPS ou sélection galerie consécutive (pas deux villes à 1 s d'écart)
-        if dt <= BURST_MS and (spot or venue):
-            return "Rafale — prises quasi identiques"
-        if dt <= BURST_MS and _adjacent_in_import(a, b):
+        if dt <= BURST_MS and adjacent:
             return "Rafale — sélection galerie"
-        # Rafale + photos consécutives dans la sélection (Live Photo, multi-sélection)
-        if dt <= SAME_MOMENT_MS and _adjacent_in_import(a, b):
-            return "Rafale — sélection galerie"
-        # Même endroit précis, court intervalle
-        if dt <= SAME_MOMENT_MS and spot:
-            return "Même instant — même lieu"
-        if dt <= SAME_MOMENT_MS and venue:
-            return "Même instant — même endroit"
-        if dt <= SAME_SESSION_MS and spot:
-            return "Même session — même point GPS"
-        if dt <= SAME_PLACE_DAY_MS and spot and _same_calendar_day(a, b):
-            return "Même lieu dans la journée"
-        if dt <= SAME_PLACE_DAY_MS and venue and _same_calendar_day(a, b):
-            return "Même endroit dans la journée"
-
-    # GPS sans horodatage fiable : uniquement si quasi même coordonnées
-    if dt is None and spot:
-        return "Même lieu (GPS)"
+        if dt <= SAME_MOMENT_MS and adjacent:
+            return "Même instant — sélection galerie"
+        if dt <= SAME_SESSION_MS and adjacent and _same_calendar_day(a, b):
+            return "Même session — sélection galerie"
 
     # Import galerie consécutif (souvent sans EXIF après compression)
     if dt is None and _adjacent_in_import(a, b):
         return "Série galerie — photos consécutives"
-    if dt is not None and dt <= BURST_MS and _adjacent_in_import(a, b):
-        return "Rafale — sélection galerie"
 
     return None
 
@@ -214,7 +172,7 @@ def _build_slot(group: list[FeedPhotoInput]) -> FeedSlot:
 def cluster_photos(photos: Iterable[FeedPhotoInput]) -> list[FeedSlot]:
     """
     Regroupe en slots Instagram (single ou carrousel max 10).
-    Carrousel seulement si rafale, même lieu GPS ou quasi-même instant — pas par thème seul.
+    Carrousel seulement si rafale, quasi-même instant ou série galerie — pas par thème seul.
     """
     items = list(photos)
     if not items:

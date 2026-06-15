@@ -105,6 +105,7 @@ export default function PublishGuideScreen() {
   const { language, t } = useTranslation();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const feed = useFeedStore((s) => s.getFeed(id ?? s.currentFeedId ?? ''));
+  const feeds = useFeedStore((s) => s.feeds);
 
   const togglePosted = usePublishStore((s) => s.togglePosted);
   const setSchedule = usePublishStore((s) => s.setSchedule);
@@ -407,8 +408,19 @@ export default function PublishGuideScreen() {
   if (!feed || !variant) {
     return (
       <SafeAreaView style={styles.safe}>
+        <View style={styles.emptyState}>
         <Text style={styles.title}>{t('publish_noFeed')}</Text>
-        <Button title={t('common_back')} onPress={() => router.back()} />
+          <Text style={styles.sub}>{t('publish_noFeedBody')}</Text>
+          <Button title={t('publish_createFeed')} onPress={() => router.push('/(tabs)/import')} />
+          {feeds.length > 0 ? (
+            <Button
+              title={t('publish_selectFeed')}
+              variant="ghost"
+              onPress={() => router.push('/(tabs)/profile')}
+            />
+          ) : null}
+          <Button title={t('common_back')} variant="ghost" onPress={() => router.back()} />
+        </View>
       </SafeAreaView>
     );
   }
@@ -953,6 +965,13 @@ export default function PublishGuideScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg.primary },
   container: { padding: 24, gap: 14, paddingBottom: 48 },
+  emptyState: {
+    flex: 1,
+    padding: 24,
+    gap: 14,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
   title: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 26,

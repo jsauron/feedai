@@ -7,8 +7,6 @@ export type ImportedPhoto = {
   height: number;
   /** Timestamp ms (EXIF / création asset) pour regroupement rafale. */
   takenAt?: number;
-  latitude?: number;
-  longitude?: number;
   /** Position dans la sélection galerie (rafales / carrousels). */
   importIndex?: number;
   /** Conservé lors d’une ré-analyse pour l’avant/après. */

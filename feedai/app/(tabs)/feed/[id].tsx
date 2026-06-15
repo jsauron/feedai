@@ -78,6 +78,7 @@ export default function FeedDetailScreen() {
   const removePhotoFromFeed = useFeedStore((s) => s.removePhotoFromFeed);
   const authorizePhotoInFeed = useFeedStore((s) => s.authorizePhotoInFeed);
   const excludePhotoFromFeed = useFeedStore((s) => s.excludePhotoFromFeed);
+  const publishPlan = usePublishStore((s) => (feed?.id ? s.plans[feed.id] : undefined));
   const removePhotoFromPlan = usePublishStore((s) => s.removePhotoFromPlan);
 
   const [swapSourceId, setSwapSourceId] = useState<string | null>(null);
@@ -108,6 +109,12 @@ export default function FeedDetailScreen() {
 
   const variant = feed?.variants[feed.activeVariantIndex];
   const canAddPhotos = (feed?.photos.length ?? 0) < PHOTO_LIMIT;
+  const scheduledPublicationCount = useMemo(
+    () =>
+      Object.values(publishPlan?.schedules ?? {}).filter((schedule) => schedule.scheduledAt)
+        .length,
+    [publishPlan?.schedules],
+  );
 
   useEffect(() => {
     if (!added || addedToastShown.current) return;
@@ -638,6 +645,13 @@ export default function FeedDetailScreen() {
             title={t('feed_publishPlan')}
             onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
           />
+          {scheduledPublicationCount > 0 ? (
+            <Button
+              title={t('feed_openPlanning')}
+              variant="ghost"
+              onPress={() => router.push(`/(tabs)/feed/publish?id=${feed.id}`)}
+            />
+          ) : null}
           <Button
             title={t('feed_export')}
             variant="ghost"

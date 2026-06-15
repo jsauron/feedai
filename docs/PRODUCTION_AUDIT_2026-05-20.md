@@ -134,14 +134,14 @@ La suppression de compte est disponible dans Profil > Paramètres.
 - Photos or Videos : photos importées/analysées/stylisées.
 - User Content : feeds, légendes, planning et contenus générés par l'utilisateur.
 - Diagnostics / Usage Data : seulement si un outil analytics/crash reporting est activé.
-- Precise Location : point à trancher. Le code extrait et transmet parfois `latitude` / `longitude` EXIF pour grouper les photos. Si cette donnée est conservée ou considérée collectée par Apple, il faut la déclarer, ou retirer l'envoi GPS du payload de production.
+- Precise Location : non déclarée pour FeedAI. Le clustering carrousel ne collecte plus `latitude` / `longitude` ; il s'appuie sur la date de prise de vue et l'ordre d'import.
 
 ## Risques restants
 
 - Supabase redirects : à confirmer manuellement dans le dashboard avant soumission.
 - App Store Connect : Privacy Label, URL support, URL marketing, URL privacy et compte reviewer doivent être remplis manuellement.
 - TestFlight : refaire un build après ce commit, sinon le build actuel n'embarque pas les dernières URLs/configs.
-- Données EXIF GPS : décider entre déclaration App Store explicite ou suppression/coarsening de l'envoi latitude/longitude.
+- Données EXIF GPS : résolu par suppression de l'extraction mobile et de l'envoi `latitude` / `longitude` au backend.
 
 ## Checklist pré-TestFlight
 

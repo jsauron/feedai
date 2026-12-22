@@ -48,3 +48,11 @@ venv/
 # Cursor (local IDE rules, not for the repo)
 .cursor/
 CURSOR_PROMPT_FEEDAI.md
+
+# Local credentials and signing files
+*.pem
+*.keystore
+*.pfx
+credentials.json
+service-account*.json
+.netrc

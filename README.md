@@ -25,6 +25,39 @@ Neuf photos passent de la galerie à une grille de trois colonnes. Pour la photo
 4. **Prévisualise la grille.** Vérifie par exemple comment une photo claire s’intègre entre deux scènes plus sombres. Les retouches portent sur la lumière, les couleurs, le contraste et le grain. Elles préservent les visages et les corps.
 5. **Prépare tes publications.** Consulte les suggestions de légendes et de hashtags, puis exporte les images que tu souhaites publier.
 
+## Applied AI & Multimodal Intelligence
+
+Pourquoi placer le voilier entre deux portraits de Sicile ? Une photo peut être réussie et pourtant répéter celle qui la précède. FeedAI évalue chaque image, puis compose la grille en tenant compte des photos déjà placées.
+
+```mermaid
+flowchart TD
+    A["Photos et direction artistique · Expo"] --> B["Analyse par photo · FastAPI"]
+    B -->|Si activée et disponible| C["Vision multimodale · image et consignes"]
+    B -->|Sans appel externe| D["Mesures visuelles · NumPy et Pillow"]
+    C -->|En cas d’échec| D
+    C --> E["Scores et catégorie"]
+    D --> E
+    E --> F["Sélection et regroupement en carrousels"]
+    F --> G["Ordre recommandé, rythme visuel ou chronologie"]
+    G --> H["Prévisualisation et choix de la grille"]
+    H --> I["Légendes selon le ton et suggestions de hashtags"]
+```
+
+### De la photo à la recommandation
+
+| Étape | Méthode |
+|---|---|
+| [Analyse multimodale](backend/services/ai_scorer.py) | Le modèle reçoit l’image et la direction artistique. Si l’appel est désactivé, indisponible ou échoue, le [calcul sur le serveur](backend/services/local_vision.py) estime notamment la netteté par la variance du laplacien, le contraste par la dispersion de la luminance et la saturation par les écarts entre canaux. |
+| [Sélection](backend/services/photo_selection.py) | Le filtre combine qualité globale et netteté. Il garde au moins 90 % du lot pour laisser du choix. Les [regroupements](backend/services/photo_clustering.py) identifient les séries qui peuvent partager un carrousel. |
+| [Classement](backend/services/feed_curator.py) | À chaque position, l’algorithme glouton favorise la variété des catégories et pénalise deux carrousels consécutifs. Une variante conserve la chronologie. Une autre alterne les sujets. |
+| [Personnalisation](backend/services/caption_generator.py) | Le style, la catégorie et le ton guident les propositions de légendes. Par défaut, le serveur utilise des formulations locales. Le mode multimodal peut aussi prendre en compte la photo. Les [hashtags](backend/services/hashtag_suggest.py) sont sélectionnés séparément. |
+
+### Maîtrise des appels IA et tests
+
+L’application [envoie les photos par lots de cinq](feedai/lib/api.ts) et [réutilise les aperçus de style](feedai/lib/style-preview-cache.ts). Un lot peut entraîner plusieurs appels au modèle. Pour limiter leur coût, le serveur [réduit les images](backend/services/image_tokens.py) à 512 pixels maximum sur le grand côté avant l’analyse multimodale. Le [routage par tâche](backend/services/ai_router.py) tient compte du [plafond quotidien configurable](backend/services/usage_limits.py), comptabilisé en mémoire par processus.
+
+Les tests vérifient notamment [la sélection](backend/tests/test_photo_selection.py), [le rythme de la grille](backend/tests/test_feed_rhythm.py), [le respect du ton en cas de repli](backend/tests/test_caption_generator.py) et [les limites de requêtes](backend/tests/test_usage_limits.py). Le choix esthétique final reste entre tes mains.
+
 ## Lancer le projet en local
 
 Prévois Python 3.12, Node.js avec npm et un projet Supabase de développement. Vérifie les prérequis des [migrations SQL](supabase/migrations) avant de les appliquer dans l’ordre chronologique.

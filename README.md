@@ -106,3 +106,5 @@ npx expo start
 - [Déploiement du backend sur Render](docs/RENDER_BACKEND_DEPLOYMENT.md) et [configuration des services](render.yaml)
 - [Préparation de TestFlight et de l’App Store](docs/TESTFLIGHT_APPSTORE_READINESS.md)
 - [Site et pages légales](site)
+
+<p align="center">Made with 🤍 by Jeanne Sauron</p>
